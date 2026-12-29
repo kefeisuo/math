@@ -1,0 +1,2867 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>電容構造、功能與充放電模擬</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --teal: #0f766e;
+    --teal-light: #ccfbf1;
+    --amber: #d97706;
+    --amber-light: #fef3c7;
+    --red: #dc2626;
+    --red-light: #fee2e2;
+    --blue: #2563eb;
+    --blue-light: #dbeafe;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    overscroll-behavior: none;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  }
+  body { display: flex; flex-direction: column; }
+
+  /* Top bar */
+  .topbar {
+    height: 44px; min-height: 44px;
+    background: #fff; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 10px; gap: 8px; flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 14px; white-space: nowrap; }
+  .brand-icon {
+    width: 24px; height: 24px; border-radius: 6px;
+    background: var(--teal); color: #fff;
+    display: flex; align-items: center; justify-content: center; font-size: 13px;
+  }
+  .tabs { display: flex; gap: 4px; align-items: center; }
+  .tab-btn {
+    padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border);
+    background: #f8fafc; color: #334155; font-size: 12px; font-weight: 700;
+    cursor: pointer; white-space: nowrap; transition: all 0.15s;
+  }
+  .tab-btn.active {
+    background: var(--teal); color: #fff; border-color: var(--teal);
+  }
+  .fs-btn {
+    padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border);
+    background: #fff; color: #334155; font-size: 12px; font-weight: 700;
+    cursor: pointer; white-space: nowrap;
+  }
+
+  /* Main content */
+  .main {
+    flex: 1; min-height: 0; padding: 6px; overflow: hidden;
+  }
+  .panel { display: none; width: 100%; height: 100%; gap: 6px; }
+  .panel.active { display: grid; }
+  #tab1.active { grid-template-columns: 1.25fr 1fr; }
+  #tab2.active { grid-template-columns: 1fr 1.15fr; }
+  #tab3.active { grid-template-columns: 1.15fr 1fr; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 10px;
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  }
+  .card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 6px; flex-shrink: 0; gap: 6px;
+  }
+  .card-title { font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+  .badge {
+    font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 99px;
+    background: var(--teal-light); color: var(--teal); white-space: nowrap;
+  }
+  .badge-amber { background: var(--amber-light); color: #b45309; }
+  .badge-blue { background: var(--blue-light); color: var(--blue); }
+
+  /* Controls */
+  .slider-row { margin-bottom: 6px; flex-shrink: 0; }
+  .slider-label {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; font-weight: 700; margin-bottom: 2px;
+  }
+  .val-chip {
+    background: #f1f5f9; border: 1px solid var(--border);
+    padding: 1px 6px; border-radius: 6px; font-size: 12px; color: var(--teal);
+  }
+  input[type="range"] {
+    width: 100%; accent-color: var(--teal); height: 20px; cursor: pointer;
+  }
+
+  .mat-info-box {
+    margin-top: 4px; margin-bottom: 6px; padding: 8px 10px;
+    background: #f8fafc; border: 1.5px solid #cbd5e1; border-left: 4px solid var(--amber);
+    border-radius: 9px; flex-shrink: 0;
+    display: flex; flex-direction: column; gap: 3px;
+    transition: background 0.18s ease, border-color 0.18s ease;
+  }
+  .mat-info-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .mat-info-name { font-size: 12.5px; font-weight: 800; color: #0f172a; }
+  .mat-info-tags { display: flex; gap: 4px; flex-wrap: nowrap; }
+  .mat-tag {
+    font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 99px;
+    background: #e2e8f0; color: #334155; white-space: nowrap;
+  }
+  .mat-tag.pol { background: #fee2e2; color: #b91c1c; }
+  .mat-tag.nonpol { background: #ccfbf1; color: #0f766e; }
+  .mat-info-desc {
+    font-size: 11.5px; line-height: 1.42; color: #334155; font-weight: 600;
+  }
+  .mat-list { display: flex; flex-direction: column; gap: 5px; margin-top: 0; flex: 1; min-height: 0; justify-content: flex-start; overflow-y: auto; }
+  .mat-btn {
+    width: 100%; text-align: left; padding: 6px 10px; border-radius: 8px;
+    border: 1.5px solid var(--border); background: #fff; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 12.5px; font-weight: 700; color: var(--text); flex-shrink: 0;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .mat-btn-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .mat-btn-sub { font-size: 10.5px; font-weight: 600; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mat-btn.active { border-color: var(--amber); background: #fffbeb; }
+  .mat-btn.active .mat-btn-sub { color: #92400e; }
+  .mat-er {
+    font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+    background: #f1f5f9; color: #334155; white-space: nowrap; flex-shrink: 0;
+  }
+  .mat-btn.active .mat-er { background: #fde68a; color: #92400e; }
+
+  .c-box {
+    background: linear-gradient(135deg, #0f766e, #115e59);
+    color: #fff; border-radius: 10px; padding: 8px 12px;
+    margin-bottom: 8px; flex-shrink: 0;
+  }
+  .c-box-top { display: flex; justify-content: space-between; align-items: center; font-size: 11px; opacity: 0.9; }
+  .c-box-val { font-size: 26px; font-weight: 900; color: #fde047; line-height: 1.1; }
+  .c-bar-bg { height: 6px; background: rgba(255,255,255,0.2); border-radius: 99px; margin-top: 5px; overflow: hidden; }
+  .c-bar-fill { height: 100%; background: #fde047; border-radius: 99px; transition: width 0.2s; }
+
+  /* Buttons */
+  .btn-group { display: flex; gap: 5px; flex-wrap: nowrap; flex-shrink: 0; }
+  .btn {
+    flex: 1; padding: 6px 4px; border-radius: 8px; border: 1.5px solid var(--border);
+    background: #fff; font-size: 12px; font-weight: 800; cursor: pointer;
+    color: #334155; transition: all 0.15s; white-space: nowrap;
+  }
+  .btn-charge.active { background: #0f766e; color: #fff; border-color: #0f766e; }
+  .btn-hold.active { background: #1e293b; color: #fff; border-color: #1e293b; }
+  .btn-discharge.active { background: #dc2626; color: #fff; border-color: #dc2626; }
+  .btn-reset { flex: 0 0 auto; padding: 6px 10px; }
+
+  /* Stage banner */
+  .stage-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    background: #f8fafc; border: 1px solid var(--border); border-radius: 8px;
+    padding: 5px 8px; margin-bottom: 4px; flex-shrink: 0;
+  }
+  .stage-title { font-size: 13px; font-weight: 800; color: var(--text); }
+  .stage-desc { font-size: 11px; color: var(--muted); }
+  .anim-controls {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border);
+    font-size: 11px; gap: 8px; flex-shrink: 0;
+  }
+  .legend-row {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    font-size: 11px; color: #475569; margin-top: 2px; flex-shrink: 0; flex-wrap: wrap;
+  }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 3px; vertical-align: middle; }
+
+  /* Wire click highlight */
+  .wire-hit { cursor: pointer; }
+  .callout-group {
+    transition: opacity 0.2s ease;
+    cursor: pointer;
+  }
+
+  /* Tab 2 Left split */
+  .left-col { display: flex; flex-direction: column; gap: 6px; min-height: 0; height: 100%; }
+  .rc-card { flex: 0 0 43%; }
+  .bucket-mini-card { flex: 1; }
+
+  .formula-dark {
+    background: #0f172a; color: #fff; border-radius: 10px;
+    padding: 8px 10px; text-align: center; display: flex; flex-direction: column;
+    justify-content: center; gap: 3px;
+  }
+  .formula-big { font-size: 20px; font-weight: 900; letter-spacing: 0.5px; }
+  .c-q { color: #38bdf8; } .c-c { color: #fbbf24; } .c-v { color: #34d399; }
+
+  .vt-readout {
+    display: flex; align-items: center; justify-content: space-between;
+    background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px;
+    padding: 4px 10px; margin-bottom: 4px; flex-shrink: 0; font-size: 12px; font-weight: 700;
+  }
+  .canvas-wrap { flex: 1; min-height: 0; position: relative; width: 100%; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.92); color: #fff; padding: 8px 14px;
+    border-radius: 8px; font-size: 12px; font-weight: 600;
+    z-index: 9999; opacity: 0; pointer-events: none; transition: opacity 0.25s;
+  }
+  .toast.show { opacity: 1; }
+
+  /* Cover page */
+  #tab0.active {
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #0f172a 0%, #115e59 55%, #0f766e 100%);
+    border-radius: 12px; padding: 18px; position: relative; overflow: hidden;
+  }
+  .cover-card {
+    position: relative; z-index: 1;
+    width: 100%; max-width: 960px; height: 100%; max-height: 540px;
+    background: rgba(255, 255, 255, 0.96);
+    border-radius: 18px; padding: 24px 32px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+  }
+  .cover-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .cover-group {
+    background: #0f766e; color: #fff; font-weight: 900; font-size: 15px;
+    padding: 6px 16px; border-radius: 999px; letter-spacing: 1px;
+  }
+  .cover-tag {
+    background: #fef3c7; color: #b45309; font-weight: 800; font-size: 12px;
+    padding: 5px 12px; border-radius: 999px;
+  }
+  .cover-hero { text-align: center; padding: 8px 0; }
+  .cover-greet { font-size: 16px; font-weight: 700; color: #475569; margin-bottom: 8px; }
+  .cover-title {
+    font-size: clamp(28px, 4.2vw, 44px); font-weight: 900; color: #0f172a;
+    line-height: 1.2; letter-spacing: 1px;
+  }
+  .cover-sub {
+    margin-top: 10px; font-size: 14px; font-weight: 700; color: #0f766e;
+  }
+  .cover-members-box {
+    background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 14px;
+    padding: 14px 18px;
+  }
+  .cover-members-label {
+    font-size: 12px; font-weight: 800; color: #64748b;
+    margin-bottom: 10px; text-align: center; letter-spacing: 1px;
+  }
+  .cover-members {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+  }
+  .member-chip {
+    background: #fff; border: 1.5px solid #cbd5e1; border-radius: 12px;
+    padding: 10px 8px; text-align: center; font-size: 18px; font-weight: 900; color: #0f172a;
+  }
+  .cover-footer {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .cover-flow { font-size: 12px; font-weight: 700; color: #475569; }
+  .cover-start {
+    background: #0f766e; color: #fff; border: none; border-radius: 10px;
+    padding: 10px 22px; font-size: 14px; font-weight: 900; cursor: pointer;
+  }
+
+
+  /* Prevent animated/non-interactive SVG nodes from stealing or breaking active S Pen pointer targets */
+  #capSvg #eLayerTop, #capSvg #eLayerBot, #capSvg #dipolesLayer,
+  #capSvg #topCharges, #capSvg #botCharges, #capSvg #fieldLines,
+  #capSvg #chargedPill, #rcSvg, #miniBucketSvg, #bigBucketSvg {
+    pointer-events: none;
+  }
+
+  /* Drawing Overlay & Floating Toolbar */
+  #drawCanvas, #laserCanvas {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    z-index: 9000; pointer-events: none; touch-action: none;
+  }
+  /* Crucial: apply touch-action: none to ALL underlying elements so Android Chrome
+     never steals S Pen drags for scrolling/overscroll/selection and never fires pointercancel */
+  html.spen-draw-on,
+  html.spen-draw-on body,
+  html.spen-draw-on * {
+    touch-action: none !important;
+    overscroll-behavior: none !important;
+    user-select: none !important;
+    -webkit-user-select: none !important;
+    -webkit-touch-callout: none !important;
+    -webkit-user-drag: none !important;
+  }
+  /* Draggable Pen-Cup Dock (Icon + Toggle Switch) */
+  .pen-dock {
+    position: fixed; bottom: 14px; right: 14px; z-index: 9600;
+    background: rgba(15, 23, 42, 0.94); color: #fff;
+    border: 1.5px solid rgba(255,255,255,0.22); border-radius: 999px;
+    padding: 5px 10px 5px 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.32);
+    display: flex; align-items: center; gap: 8px;
+    touch-action: none; user-select: none;
+  }
+  .pen-drag-handle {
+    cursor: grab; color: #94a3b8; font-size: 14px; line-height: 1;
+    padding: 2px 2px; display: flex; align-items: center;
+  }
+  .pen-drag-handle:active { cursor: grabbing; }
+  .pen-cup-btn {
+    width: 36px; height: 36px; border-radius: 50%;
+    border: 1.5px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.1); color: #fff;
+    font-size: 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .pen-cup-btn.open {
+    background: #0f766e; border-color: #5eead4;
+  }
+
+  /* Toggle Switch */
+  .pen-switch {
+    position: relative; display: inline-block; width: 46px; height: 26px;
+    cursor: pointer; flex-shrink: 0;
+  }
+  .pen-switch input { opacity: 0; width: 0; height: 0; }
+  .pen-slider {
+    position: absolute; inset: 0; background: #475569;
+    border-radius: 999px; transition: background 0.2s;
+  }
+  .pen-slider::before {
+    content: ""; position: absolute; width: 20px; height: 20px;
+    left: 3px; top: 3px; background: #fff; border-radius: 50%;
+    transition: transform 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+  }
+  .pen-switch input:checked + .pen-slider { background: #dc2626; }
+  .pen-switch input:checked + .pen-slider::before { transform: translateX(20px); }
+
+  .draw-toolbar {
+    position: fixed; bottom: 68px; right: 14px; z-index: 9550;
+    background: rgba(15, 23, 42, 0.96); color: #fff;
+    border: 1px solid rgba(255,255,255,0.2); border-radius: 14px;
+    padding: 8px 10px; box-shadow: 0 12px 32px rgba(0,0,0,0.38);
+    display: none; flex-direction: column; gap: 8px;
+    min-width: 260px; max-width: calc(100vw - 28px);
+    touch-action: none;
+  }
+  .dt-header {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; font-weight: 800; color: #94a3b8;
+    border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 4px;
+    cursor: grab; user-select: none;
+  }
+  .dt-header:active { cursor: grabbing; }
+  .draw-toolbar.open { display: flex; }
+  .dt-row {
+    display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+  }
+  .dt-btn {
+    padding: 5px 8px; border-radius: 8px; border: 1.5px solid rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.08); color: #f8fafc;
+    font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  }
+  .dt-btn.active {
+    background: #0f766e; border-color: #5eead4; color: #fff;
+  }
+  .dt-btn-color {
+    width: 26px; height: 26px; border-radius: 50%; padding: 0;
+    border: 2px solid rgba(255,255,255,0.4); cursor: pointer;
+  }
+  .dt-btn-color.active {
+    border-color: #fde047; transform: scale(1.12);
+    box-shadow: 0 0 0 2px rgba(253,224,71,0.4);
+  }
+  .dt-param {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; font-size: 11px; font-weight: 700; color: #cbd5e1;
+  }
+  .dt-param input[type="range"] {
+    flex: 1; height: 18px; accent-color: #2dd4bf;
+  }
+  .dt-val { min-width: 34px; text-align: right; color: #fde047; font-weight: 800; }
+
+
+  /* Cover RC Circuit Floating Trigger & Animated Overlay */
+  .cover-rc-trigger {
+    position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+    z-index: 30;
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    color: #fff; border: 2px solid rgba(255,255,255,0.65);
+    border-radius: 14px; padding: 12px 10px;
+    font-size: 13px; font-weight: 900; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.32);
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    writing-mode: vertical-rl; text-orientation: upright; letter-spacing: 2px;
+    transition: transform 0.2s, background 0.2s, box-shadow 0.2s;
+  }
+  .cover-rc-trigger:active { transform: translateY(-50%) scale(0.95); }
+  .cover-rc-trigger.open {
+    background: linear-gradient(135deg, #dc2626, #b91c1c);
+  }
+
+  .cover-rc-overlay {
+    position: absolute; inset: 0; z-index: 25;
+    background: rgba(15, 23, 42, 0.72);
+    backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px 66px 16px 20px;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.32s ease;
+  }
+  .cover-rc-overlay.open {
+    opacity: 1; pointer-events: auto;
+  }
+  .cover-rc-dialog {
+    width: 100%; max-width: 960px; max-height: 100%;
+    background: #fff; border-radius: 18px; padding: 16px 20px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.4);
+    display: flex; flex-direction: column; gap: 12px;
+    transform: translateY(28px) scale(0.94);
+    opacity: 0;
+    transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s ease;
+  }
+  .cover-rc-overlay.open .cover-rc-dialog {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+  .cover-rc-head {
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid #e2e8f0; padding-bottom: 8px;
+  }
+  .cover-rc-head-title {
+    font-size: 16px; font-weight: 900; color: #0f172a;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .cover-rc-close {
+    background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155;
+    border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 800;
+    cursor: pointer;
+  }
+  .cover-rc-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+    min-height: 0;
+  }
+  .cover-rc-box {
+    background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 14px;
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+    opacity: 0; transform: translateY(18px);
+    transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.45s ease;
+  }
+  .cover-rc-overlay.open .cover-rc-box:nth-child(1) {
+    opacity: 1; transform: translateY(0); transition-delay: 0.1s;
+  }
+  .cover-rc-overlay.open .cover-rc-box:nth-child(2) {
+    opacity: 1; transform: translateY(0); transition-delay: 0.22s;
+  }
+  .cover-rc-box-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 14px; font-weight: 900; color: #0f172a;
+  }
+  .cover-rc-svg-wrap {
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 10px;
+    height: 190px; padding: 6px;
+  }
+  .cover-rc-formula {
+    background: #0f172a; color: #fff; border-radius: 8px;
+    padding: 7px 10px; font-size: 12px; font-weight: 700;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+
+  /* SVG Draw-in & Current Flow Animations */
+  .rc-wire-draw {
+    stroke-dasharray: 820;
+    stroke-dashoffset: 820;
+  }
+  .cover-rc-overlay.open .rc-wire-draw {
+    animation: rcDrawWire 0.9s ease-out forwards;
+  }
+  .cover-rc-overlay.open .rc-wire-draw.delay {
+    animation: rcDrawWire 0.9s ease-out 0.18s forwards;
+  }
+  @keyframes rcDrawWire {
+    to { stroke-dashoffset: 0; }
+  }
+  .rc-flow-cw {
+    stroke-dasharray: 8 14;
+    animation: rcFlowCW 1.1s linear infinite;
+  }
+  .rc-flow-ccw {
+    stroke-dasharray: 8 14;
+    animation: rcFlowCCW 1.1s linear infinite;
+  }
+  @keyframes rcFlowCW {
+    from { stroke-dashoffset: 22; }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes rcFlowCCW {
+    from { stroke-dashoffset: 0; }
+    to { stroke-dashoffset: 22; }
+  }
+
+
+  /* Tab 3 Q-C-V Unit Table Toggle & Overlay */
+  .qcv-tbl-btn {
+    padding: 3px 9px; border-radius: 99px; border: 1.5px solid #0f766e;
+    background: #fff; color: #0f766e; font-size: 11px; font-weight: 800;
+    cursor: pointer; white-space: nowrap; transition: all 0.15s;
+  }
+  .qcv-tbl-btn.active {
+    background: #0f766e; color: #fff;
+  }
+  .qcv-table-panel {
+    position: absolute; inset: 4px; z-index: 15;
+    background: rgba(15, 23, 42, 0.96); color: #f8fafc;
+    border-radius: 12px; padding: 12px 14px;
+    border: 1.5px solid rgba(148, 163, 184, 0.3);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.35);
+    display: flex; flex-direction: column; justify-content: center; gap: 10px;
+    opacity: 0; pointer-events: none; transform: translateY(10px) scale(0.98);
+    transition: opacity 0.22s ease, transform 0.22s ease;
+  }
+  .qcv-table-panel.open {
+    opacity: 1; pointer-events: auto; transform: translateY(0) scale(1);
+  }
+  .qcv-tbl-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 800; color: #e2e8f0;
+    padding-bottom: 6px; border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+  }
+  .qcv-tbl-close {
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+    color: #fff; border-radius: 6px; padding: 2px 8px; font-size: 11px;
+    font-weight: 800; cursor: pointer;
+  }
+  .qcv-table {
+    width: 100%; border-collapse: collapse; font-size: 12.5px;
+  }
+  .qcv-table th {
+    text-align: left; padding: 7px 6px; color: #94a3b8;
+    font-weight: 800; font-size: 11.5px;
+    border-bottom: 1.5px solid rgba(148, 163, 184, 0.3);
+    white-space: nowrap;
+  }
+  .qcv-table td {
+    padding: 10px 6px; border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    color: #f1f5f9; font-weight: 600; vertical-align: middle; line-height: 1.35;
+  }
+  .qcv-table tr:last-child td { border-bottom: none; }
+  .qcv-sym { font-size: 16px; font-weight: 900; }
+  .qcv-unit-sym {
+    display: inline-block; padding: 2px 7px; border-radius: 6px;
+    background: rgba(255,255,255,0.12); font-weight: 900; color: #fde047;
+  }
+
+
+  /* Water <-> Charge mode toggle on Tab 3 */
+  .mode-pill-toggle {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: #f1f5f9; border: 1.5px solid #cbd5e1; border-radius: 99px;
+    padding: 2px; cursor: pointer; user-select: none;
+  }
+  .mode-pill-opt {
+    padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 800;
+    color: #475569; transition: all 0.18s; white-space: nowrap;
+  }
+  .mode-pill-opt.active {
+    background: #0f766e; color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+  .mode-pill-opt.active.charge-mode {
+    background: #2563eb; color: #fff;
+  }
+
+
+  /* Tab 1 Ending: Universal V-t Scaling Animation Modal */
+  .ending-trigger-btn {
+    padding: 4px 10px; border-radius: 99px; border: none;
+    background: linear-gradient(135deg, #0f766e, #2563eb);
+    color: #fff; font-size: 11px; font-weight: 900;
+    cursor: pointer; white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(15, 118, 110, 0.35);
+    transition: transform 0.15s;
+  }
+  .ending-trigger-btn:active { transform: scale(0.95); }
+
+  .ending-overlay {
+    position: fixed; inset: 44px 0 0 0; z-index: 8000;
+    background: rgba(15, 23, 42, 0.78);
+    backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 12px 18px;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.28s ease;
+  }
+  .ending-overlay.open { opacity: 1; pointer-events: auto; }
+  .ending-dialog {
+    width: 100%; max-width: 980px; height: 100%; max-height: 580px;
+    background: #fff; border-radius: 16px; padding: 14px 18px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    display: flex; flex-direction: column; gap: 8px;
+    transform: translateY(20px) scale(0.96);
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .ending-overlay.open .ending-dialog { transform: translateY(0) scale(1); }
+  .ending-head {
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; gap: 8px;
+  }
+  .ending-title {
+    font-size: 16px; font-weight: 900; color: #0f172a;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .ending-stage-banner {
+    display: flex; align-items: center; justify-content: space-between;
+    background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 10px;
+    padding: 6px 12px; gap: 10px; flex-shrink: 0;
+  }
+  .ending-stage-text { font-size: 13px; font-weight: 800; color: #0f172a; }
+  .ending-stage-sub { font-size: 11px; font-weight: 600; color: #475569; margin-top: 2px; }
+  .ending-canvas-box {
+    flex: 1; min-height: 0; position: relative;
+    background: #fff; border: 1.5px solid #e2e8f0; border-radius: 12px;
+    overflow: hidden;
+  }
+  .ending-controls {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap; flex-shrink: 0;
+  }
+  .ending-legend {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    font-size: 12px; font-weight: 800;
+  }
+  .ending-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .ending-swatch { width: 14px; height: 4px; border-radius: 2px; display: inline-block; }
+  .ending-prog-wrap {
+    display: flex; align-items: center; gap: 8px; flex: 1; min-width: 220px;
+  }
+  .ending-prog-wrap input[type="range"] { flex: 1; accent-color: #2563eb; }
+
+  svg { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-icon">C</div>
+    <span>電容構造、功能與充放電模擬</span>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="tab0">封面</button>
+    <button class="tab-btn" data-tab="tab3">1. Q = C·V 水量示意</button>
+    <button class="tab-btn" data-tab="tab2">2. 充放電與 V-t 圖</button>
+    <button class="tab-btn" data-tab="tab1">3. 構造與功能</button>
+  </div>
+  <button class="fs-btn" id="fsBtn">⛶ 全螢幕</button>
+</div>
+
+<div class="main">
+  <!-- TAB 0: Cover Page -->
+  <div class="panel active" id="tab0">
+    <div class="cover-card">
+      <div class="cover-top">
+        <span class="cover-group">第 12 組</span>
+        <span class="cover-tag">微積分專題報告</span>
+      </div>
+      <div class="cover-hero">
+        <div class="cover-greet">各位同學大家好</div>
+        <div class="cover-title">RC電路充放電的微積分分析</div>
+        <div class="cover-sub">電容構造、儲能直覺、充放電模擬與 V-t 曲線互動展示</div>
+      </div>
+      <div class="cover-members-box">
+        <div class="cover-members-label">報告組員</div>
+        <div class="cover-members">
+          <div class="member-chip">林羿宇</div>
+          <div class="member-chip">彭品睿</div>
+          <div class="member-chip">黃茄軒</div>
+          <div class="member-chip">詹聖寓</div>
+        </div>
+      </div>
+      <div class="cover-footer">
+        <div class="cover-flow">報告流程：1. Q = C·V 水量示意 → 2. 充放電與 V-t 圖 → 3. 構造與功能</div>
+        <button class="cover-start" id="startReportBtn">開始報告 →</button>
+      </div>
+    </div>
+
+    <!-- Right-side button to summon animated RC circuit diagrams -->
+    <button class="cover-rc-trigger" id="coverRcToggleBtn" title="顯示 RC 充放電電路圖">⚡ RC電路圖</button>
+
+    <!-- Animated RC Charging & Discharging Circuit Overlay -->
+    <div class="cover-rc-overlay" id="coverRcOverlay">
+      <div class="cover-rc-dialog">
+        <div class="cover-rc-head">
+          <div class="cover-rc-head-title">
+            <span class="badge">核心模型</span>
+            RC 充電與放電電路圖
+          </div>
+          <button class="cover-rc-close" id="coverRcCloseBtn">✕ 收起</button>
+        </div>
+        <div class="cover-rc-grid">
+          <!-- Charging Circuit -->
+          <div class="cover-rc-box">
+            <div class="cover-rc-box-head">
+              <span>⚡ 充電電路（串聯直流電源）</span>
+              <span class="badge">電流 I &gt; 0</span>
+            </div>
+            <div class="cover-rc-svg-wrap">
+              <svg viewBox="0 0 360 190" preserveAspectRatio="xMidYMid meet">
+                <!-- Base circuit loop -->
+                <path class="rc-wire-draw" d="M 65,78 L 65,36 L 135,36 M 215,36 L 290,36 L 290,82 M 290,104 L 290,154 L 65,154 L 65,108" fill="none" stroke="#334155" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                <!-- Animated clockwise current overlay -->
+                <path class="rc-flow-cw" d="M 65,78 L 65,36 L 135,36 M 215,36 L 290,36 L 290,82 M 290,104 L 290,154 L 65,154 L 65,108" fill="none" stroke="#14b8a6" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
+
+                <!-- Battery Vs -->
+                <line x1="45" y1="84" x2="85" y2="84" stroke="#0f766e" stroke-width="4.5" stroke-linecap="round"/>
+                <line x1="54" y1="98" x2="76" y2="98" stroke="#0f766e" stroke-width="4.5" stroke-linecap="round"/>
+                <text x="36" y="88" text-anchor="end" font-size="13" font-weight="900" fill="#0f766e">+</text>
+                <text x="36" y="103" text-anchor="end" font-size="14" font-weight="900" fill="#64748b">−</text>
+                <text x="20" y="96" text-anchor="middle" font-size="13" font-weight="900" fill="#0f766e">Vs</text>
+
+                <!-- Resistor R -->
+                <polyline points="135,36 143,22 155,50 167,22 179,50 191,22 203,50 215,36" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linejoin="round"/>
+                <text x="175" y="16" text-anchor="middle" font-size="13" font-weight="900" fill="#0f172a">電阻 R</text>
+
+                <!-- Capacitor C -->
+                <line x1="266" y1="82" x2="314" y2="82" stroke="#dc2626" stroke-width="5" stroke-linecap="round"/>
+                <line x1="266" y1="104" x2="314" y2="104" stroke="#2563eb" stroke-width="5" stroke-linecap="round"/>
+                <text x="322" y="86" font-size="12" font-weight="900" fill="#dc2626">+Q</text>
+                <text x="322" y="108" font-size="12" font-weight="900" fill="#2563eb">−Q</text>
+                <text x="255" y="97" text-anchor="end" font-size="13" font-weight="900" fill="#0f172a">電容 C</text>
+
+                <!-- Current direction arrow -->
+                <line x1="138" y1="68" x2="212" y2="68" stroke="#0f766e" stroke-width="3" stroke-linecap="round"/>
+                <polygon points="212,62 224,68 212,74" fill="#0f766e"/>
+                <text x="178" y="86" text-anchor="middle" font-size="12" font-weight="900" fill="#0f766e">I(t) 流入正極板</text>
+              </svg>
+            </div>
+            <div class="cover-rc-formula">
+              <span style="color:#5eead4;">KVL：Vs = VR + VC</span>
+              <span style="color:#fde047;">Vc(t) = Vs(1 − e^(-t/RC))</span>
+            </div>
+          </div>
+
+          <!-- Discharging Circuit -->
+          <div class="cover-rc-box">
+            <div class="cover-rc-box-head">
+              <span>🔋 放電電路（移除電源接負載）</span>
+              <span class="badge" style="background:#fee2e2; color:#dc2626;">電流 I &lt; 0</span>
+            </div>
+            <div class="cover-rc-svg-wrap">
+              <svg viewBox="0 0 360 190" preserveAspectRatio="xMidYMid meet">
+                <!-- Base circuit loop -->
+                <path class="rc-wire-draw delay" d="M 70,66 L 70,36 L 290,36 L 290,82 M 290,104 L 290,154 L 70,154 L 70,126" fill="none" stroke="#334155" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                <!-- Animated counter-clockwise current overlay -->
+                <path class="rc-flow-ccw" d="M 70,66 L 70,36 L 290,36 L 290,82 M 290,104 L 290,154 L 70,154 L 70,126" fill="none" stroke="#ef4444" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
+
+                <!-- Resistor R (vertical on left) -->
+                <polyline points="70,66 56,74 84,84 56,94 84,104 56,114 84,122 70,126" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linejoin="round"/>
+                <text x="36" y="96" text-anchor="middle" font-size="13" font-weight="900" fill="#0f172a">電阻</text>
+                <text x="36" y="112" text-anchor="middle" font-size="12" font-weight="800" fill="#64748b">R</text>
+
+                <!-- Capacitor C -->
+                <line x1="266" y1="82" x2="314" y2="82" stroke="#dc2626" stroke-width="5" stroke-linecap="round"/>
+                <line x1="266" y1="104" x2="314" y2="104" stroke="#2563eb" stroke-width="5" stroke-linecap="round"/>
+                <text x="322" y="86" font-size="12" font-weight="900" fill="#dc2626">+Q</text>
+                <text x="322" y="108" font-size="12" font-weight="900" fill="#2563eb">−Q</text>
+                <text x="255" y="97" text-anchor="end" font-size="13" font-weight="900" fill="#0f172a">電容 C</text>
+
+                <!-- Current direction arrow (reversed) -->
+                <line x1="220" y1="68" x2="146" y2="68" stroke="#dc2626" stroke-width="3" stroke-linecap="round"/>
+                <polygon points="146,62 134,68 146,74" fill="#dc2626"/>
+                <text x="178" y="86" text-anchor="middle" font-size="12" font-weight="900" fill="#dc2626">I(t) 從正極板流出</text>
+              </svg>
+            </div>
+            <div class="cover-rc-formula">
+              <span style="color:#fca5a5;">KVL：VR + VC = 0</span>
+              <span style="color:#fde047;">Vc(t) = V0 · e^(-t/RC)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 1: Structure & Storage Animation -->
+  <div class="panel" id="tab1">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><span class="badge">第三棒</span> 平行板電容與介電極化</div>
+        <span class="badge badge-amber" id="t1MatBadge">陶瓷電容 (MLCC) · εr ≈ 2,000–4,000</span>
+      </div>
+      <div class="stage-bar">
+        <div>
+          <div class="stage-title" id="stageTitle">階段 1：尚未儲電（電中性）</div>
+          <div class="stage-desc" id="stageDesc">上下金屬板正負電荷數量相等，中間絕緣介質分子隨機排列。</div>
+        </div>
+        <span class="badge badge-blue" id="stagePill">t = 0 s</span>
+      </div>
+      <div style="flex:1; min-height:0; position:relative;">
+        <svg id="capSvg" viewBox="0 0 560 280" preserveAspectRatio="xMidYMid meet">
+          <!-- Top wire & invisible wider hit area -->
+          <line x1="280" y1="12" x2="280" y2="70" stroke="#334155" stroke-width="5" stroke-linecap="round"/>
+          <!-- Bottom wire -->
+          <line x1="280" y1="210" x2="280" y2="268" stroke="#334155" stroke-width="5" stroke-linecap="round"/>
+
+          <!-- Moving electrons group (JS controlled) -->
+          <g id="eLayerTop"></g>
+          <g id="eLayerBot"></g>
+
+          <!-- Dielectric block -->
+          <rect id="dielRect" x="110" y="96" width="340" height="88" rx="4" fill="#fef08a" stroke="#eab308" stroke-width="2"/>
+
+          <!-- Electric field dashed lines -->
+          <g id="fieldLines" stroke="#b45309" stroke-width="1.5" stroke-dasharray="4 4" opacity="0"></g>
+
+          <!-- Dipoles group -->
+          <g id="dipolesLayer"></g>
+
+          <!-- Top plate (Positive when charged) -->
+          <rect id="topPlate" x="110" y="70" width="340" height="26" rx="5" fill="#dc2626"/>
+          <g id="topCharges"></g>
+
+          <!-- Bottom plate (Negative when charged) -->
+          <rect id="botPlate" x="110" y="184" width="340" height="26" rx="5" fill="#2563eb"/>
+          <g id="botCharges"></g>
+
+          <!-- Labels -->
+          <text id="lblTopPlate" x="98" y="88" text-anchor="end" font-size="13" font-weight="800" fill="#dc2626">正極板 (+Q)</text>
+          <text id="lblBotPlate" x="98" y="202" text-anchor="end" font-size="13" font-weight="800" fill="#2563eb">負極板 (-Q)</text>
+          <text id="lblD" x="468" y="145" font-size="13" font-weight="800" fill="#334155">d = 3</text>
+          <line id="dimDTop" x1="458" y1="96" x2="464" y2="96" stroke="#334155" stroke-width="2"/>
+          <line id="dimDBot" x1="458" y1="184" x2="464" y2="184" stroke="#334155" stroke-width="2"/>
+          <line id="dimDLine" x1="461" y1="96" x2="461" y2="184" stroke="#334155" stroke-width="2"/>
+
+          <!-- Clickable wire hit areas (large for tablet touch) -->
+          <rect id="topWireHit" class="wire-hit" x="256" y="4" width="48" height="68" fill="transparent"/>
+          <rect id="botWireHit" class="wire-hit" x="256" y="208" width="48" height="68" fill="transparent"/>
+
+          <!-- Electron Callout Annotation: TOP wire (hidden until tapped) -->
+          <g id="eCalloutTop" class="callout-group" style="opacity:0; pointer-events:none;">
+            <line x1="336" y1="36" x2="294" y2="36" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round"/>
+            <polygon points="296,31 286,36 296,41" fill="#2563eb"/>
+            <rect x="336" y="18" width="128" height="36" rx="8" fill="#1d4ed8"/>
+            <text x="400" y="34" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">藍點是電子 (e⁻)</text>
+            <text x="400" y="48" text-anchor="middle" font-size="10" font-weight="600" fill="#dbeafe">↑ 被抽離正極板</text>
+          </g>
+
+          <!-- Electron Callout Annotation: BOTTOM wire (hidden until tapped) -->
+          <g id="eCalloutBot" class="callout-group" style="opacity:0; pointer-events:none;">
+            <line x1="336" y1="242" x2="294" y2="242" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round"/>
+            <polygon points="296,237 286,242 296,247" fill="#2563eb"/>
+            <rect x="336" y="224" width="128" height="36" rx="8" fill="#1d4ed8"/>
+            <text x="400" y="240" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">藍點是電子 (e⁻)</text>
+            <text x="400" y="254" text-anchor="middle" font-size="10" font-weight="600" fill="#dbeafe">↑ 被推入負極板</text>
+          </g>
+
+          <!-- Charged pill (moved to top-left under title) -->
+          <g id="chargedPill" opacity="0">
+            <rect x="14" y="10" width="206" height="26" rx="13" fill="#0f766e"/>
+            <text x="117" y="27" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">能量已儲存於電場中 (Q = C·V)</text>
+          </g>
+        </svg>
+      </div>
+      <div class="legend-row">
+        <span><i class="dot" style="background:#dc2626"></i>正極板 (+Q)</span>
+        <span><i class="dot" style="background:#2563eb"></i>負極板 (-Q) / 電子 e⁻</span>
+        <span><i class="dot" style="background:#eab308"></i>介電質（極化：藍−朝上、紅+朝下）</span>
+      </div>
+      <div class="anim-controls">
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button class="btn" id="animToggleBtn" style="flex:0 0 auto; padding:4px 10px;">⏸ 暫停</button>
+          <button class="btn" id="animRestartBtn" style="flex:0 0 auto; padding:4px 10px;">↻ 重頭播放</button>
+        </div>
+        <span style="color:#2563eb; font-weight:700;">💡 點擊上下導線可標注「電子」</span>
+        <label style="display:flex; align-items:center; gap:5px; font-weight:700; cursor:pointer;">
+          <input type="checkbox" id="lockFullChk"> 鎖定充飽靜態檢視
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">參數調整與相對電容</div>
+        <button class="ending-trigger-btn" id="openEndingBtn">✨ 結尾：V-t 圖都長一樣</button>
+      </div>
+      <div class="c-box">
+        <div class="c-box-top">
+          <span>公式提示：C ∝ εr · A / d</span>
+          <span>相對電容 C</span>
+        </div>
+        <div style="display:flex; justify-content:flex-end; align-items:baseline;">
+          <span class="c-box-val" id="relCVal">3,000×</span>
+        </div>
+        <div class="c-bar-bg"><div class="c-bar-fill" id="relCBar" style="width:75%"></div></div>
+      </div>
+
+      <div class="slider-row">
+        <div class="slider-label"><span>極板面積 A</span><span class="val-chip" id="areaVal">3</span></div>
+        <input type="range" id="areaSlider" min="1" max="5" step="1" value="3">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>極板間距 d</span><span class="val-chip" id="distVal">3</span></div>
+        <input type="range" id="distSlider" min="1" max="5" step="1" value="3">
+      </div>
+
+      <div style="font-size:12px; font-weight:800; margin-top:2px; flex-shrink:0;">選擇介電質材料</div>
+      <div class="mat-info-box" id="matInfoBox">
+        <div class="mat-info-top">
+          <span class="mat-info-name" id="matInfoName">陶瓷電容 (MLCC)｜高介電陶瓷</span>
+          <div class="mat-info-tags" id="matInfoTags">
+            <span class="mat-tag nonpol">無極性</span>
+            <span class="mat-tag">高頻去耦</span>
+          </div>
+        </div>
+        <div class="mat-info-desc" id="matInfoDesc">介質多為鈦酸鋇系陶瓷（常見 Class II），體積小、反應快，常用於手機與主機板的高頻濾波與去耦。</div>
+      </div>
+      <div class="mat-list">
+        <button class="mat-btn active" data-mat="mlcc" data-er="3000" data-name="陶瓷電容 (MLCC)" data-range="2,000–4,000">
+          <div class="mat-btn-text">
+            <span>陶瓷電容 (MLCC)</span>
+            <span class="mat-btn-sub">鈦酸鋇系陶瓷・體積小、高頻特性佳</span>
+          </div>
+          <span class="mat-er">εr ≈ 2,000–4,000</span>
+        </button>
+        <button class="mat-btn" data-mat="alum" data-er="9" data-name="鋁電解電容" data-range="8–10">
+          <div class="mat-btn-text">
+            <span>鋁電解電容</span>
+            <span class="mat-btn-sub">氧化鋁薄膜・超薄大容量、有正負極</span>
+          </div>
+          <span class="mat-er">εr ≈ 8–10</span>
+        </button>
+        <button class="mat-btn" data-mat="film" data-er="2.7" data-name="塑膠薄膜電容 (PP / PET)" data-range="2.2–3.2">
+          <div class="mat-btn-text">
+            <span>塑膠薄膜電容 (PP / PET)</span>
+            <span class="mat-btn-sub">塑膠薄膜・耐壓高、低損耗且穩定</span>
+          </div>
+          <span class="mat-er">εr ≈ 2.2–3.2</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: RC Circuit + Mini Bucket + Fixed-Crosshair V-t Graph -->
+  <div class="panel" id="tab2">
+    <div class="left-col">
+      <!-- Compact RC circuit -->
+      <div class="card rc-card">
+        <div class="card-header">
+          <div class="card-title">RC 電路（I = +C · dVc/dt）</div>
+          <span class="badge" id="rcIBadge">I = 0.00 mA</span>
+        </div>
+        <div style="flex:1; min-height:0;">
+          <svg id="rcSvg" viewBox="0 0 460 120" preserveAspectRatio="xMidYMid meet">
+            <!-- Wires -->
+            <polyline points="55,35 55,100 395,100 395,70" fill="none" stroke="#334155" stroke-width="3.5" stroke-linejoin="round"/>
+            <polyline points="55,35 100,35" fill="none" stroke="#334155" stroke-width="3.5"/>
+            <polyline points="165,35 190,35" fill="none" stroke="#334155" stroke-width="3.5"/>
+            <line x1="225" y1="35" x2="225" y2="62" stroke="#334155" stroke-width="3.5"/>
+            <line x1="225" y1="74" x2="225" y2="100" stroke="#334155" stroke-width="3.5"/>
+            <polyline points="260,35 395,35 395,50" fill="none" stroke="#334155" stroke-width="3.5"/>
+
+            <!-- Battery Vs -->
+            <line x1="40" y1="58" x2="70" y2="58" stroke="#0f766e" stroke-width="4"/>
+            <line x1="47" y1="68" x2="63" y2="68" stroke="#0f766e" stroke-width="4"/>
+            <text x="34" y="66" text-anchor="end" font-size="11" font-weight="800" fill="#0f766e">Vs=10V</text>
+
+            <!-- Resistor R -->
+            <polyline points="100,35 108,23 118,47 128,23 138,47 148,23 158,47 165,35" fill="none" stroke="#0f172a" stroke-width="3" stroke-linejoin="round"/>
+            <text x="132" y="16" text-anchor="middle" font-size="11" font-weight="800" fill="#0f172a">電阻 R</text>
+
+            <!-- Switch contacts -->
+            <circle cx="190" cy="35" r="4" fill="#fff" stroke="#334155" stroke-width="2.5"/>
+            <circle cx="225" cy="35" r="4" fill="#fff" stroke="#334155" stroke-width="2.5"/>
+            <circle cx="260" cy="35" r="4" fill="#fff" stroke="#334155" stroke-width="2.5"/>
+            <line id="swArm" x1="225" y1="35" x2="225" y2="15" stroke="#dc2626" stroke-width="3.5" stroke-linecap="round"/>
+
+            <!-- Capacitor plates -->
+            <line x1="205" y1="62" x2="245" y2="62" stroke="#dc2626" stroke-width="4"/>
+            <line x1="205" y1="74" x2="245" y2="74" stroke="#2563eb" stroke-width="4"/>
+
+            <!-- Bulb load -->
+            <circle id="bulbCircle" cx="395" cy="60" r="14" fill="#f8fafc" stroke="#334155" stroke-width="2.5"/>
+            <text x="395" y="64" text-anchor="middle" font-size="10" font-weight="800" fill="#334155">負載</text>
+
+            <!-- Current arrow -->
+            <g id="curArrow" opacity="0">
+              <line id="curLine" x1="175" y1="50" x2="210" y2="50" stroke="#0f766e" stroke-width="3"/>
+              <polygon id="curHead" points="210,45 220,50 210,55" fill="#0f766e"/>
+              <text id="curText" x="195" y="46" text-anchor="middle" font-size="10" font-weight="800" fill="#0f766e">I > 0</text>
+            </g>
+          </svg>
+        </div>
+        <div style="font-size:10px; color:#64748b; text-align:center; margin-bottom:4px;">箭頭為傳統電流方向（流入正極板為正，放電反轉為負號）</div>
+        <div class="btn-group">
+          <button class="btn btn-charge" id="rcChargeBtn">充電 (I&gt;0)</button>
+          <button class="btn btn-hold active" id="rcHoldBtn">斷開儲電 (I=0)</button>
+          <button class="btn btn-discharge" id="rcDischargeBtn">放電 (I&lt;0)</button>
+          <button class="btn btn-reset" id="rcResetBtn">重置</button>
+        </div>
+      </div>
+
+      <!-- Mini Q=CV bucket -->
+      <div class="card bucket-mini-card">
+        <div class="card-header">
+          <div class="card-title"><span class="badge badge-blue">同步類比</span> Q = C · V 水桶容量示意圖</div>
+          <span class="badge" id="t2CapBadge">C = 2.0 mF</span>
+        </div>
+        <div style="flex:1; min-height:0; display:grid; grid-template-columns:1.1fr 1fr; gap:8px; align-items:center;">
+          <div style="height:100%; min-height:0;">
+            <svg id="miniBucketSvg" viewBox="0 0 260 150" preserveAspectRatio="xMidYMid meet">
+              <rect id="miniWater" x="75" y="122" width="110" height="0" fill="#38bdf8" opacity="0.85"/>
+              <path d="M20,26 L120,26 L120,42" fill="none" stroke="#64748b" stroke-width="6"/>
+              <line id="miniStream" x1="120" y1="42" x2="120" y2="122" stroke="#0ea5e9" stroke-width="5" opacity="0"/>
+              <polyline id="miniWalls" points="75,35 75,122 185,122 185,35" fill="none" stroke="#0f172a" stroke-width="4" stroke-linejoin="round"/>
+              <text x="130" y="140" text-anchor="middle" font-size="11" font-weight="800" fill="#d97706" id="miniCLbl">底寬 = C (2.0)</text>
+              <text x="68" y="84" text-anchor="end" font-size="10" font-weight="800" fill="#0f766e" id="miniVLbl">V = 0.0V</text>
+            </svg>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:6px; justify-content:center;">
+            <div class="formula-dark">
+              <div style="font-size:10px; color:#94a3b8;">即時儲電量</div>
+              <div class="formula-big"><span class="c-q">Q</span> = <span class="c-c">C</span> × <span class="c-v">V</span></div>
+              <div style="font-size:12px; font-weight:700;">
+                <span class="c-q" id="miniQVal">0.0 mC</span> = <span class="c-c" id="miniCVal">2.0 mF</span> × <span class="c-v" id="miniVVal">0.0 V</span>
+              </div>
+            </div>
+            <div class="slider-row" style="margin:0;">
+              <div class="slider-label"><span>水桶寬度（電容 C）</span><span class="val-chip" id="miniCSliderVal">2.0 mF</span></div>
+              <input type="range" id="miniCSlider" min="1.0" max="5.0" step="0.5" value="2.0">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: V-t Graph with FIXED center red crosshair -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">V-t 圖（電壓－時間曲線）</div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button class="btn" id="vtPauseBtn" style="flex:0 0 auto; padding:3px 9px; font-size:11px;">⏸ 暫停</button>
+          <span class="badge badge-blue" id="vtTimeRange">t = 0.00 s</span>
+        </div>
+      </div>
+      <div class="vt-readout">
+        <span style="color:#dc2626;">● 中央固定準星讀數</span>
+        <span id="vtCenterVal">t = 0.00 s ｜ Vc = 0.00 V ｜ 斷開儲電</span>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="vtCanvas"></canvas>
+      </div>
+      <div class="slider-row" style="margin-top:4px; margin-bottom:0;">
+        <div class="slider-label">
+          <span>拖動滑桿左右捲動時間軸（紅線固定於畫面中央）</span>
+          <span class="val-chip" id="vtLiveBadge">即時追蹤</span>
+        </div>
+        <input type="range" id="vtScrollSlider" min="0" max="100" step="0.1" value="100">
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: Standalone Q = C * V Bucket -->
+  <div class="panel" id="tab3">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><span class="badge">第一棒</span> Q = C · V 電容儲水量示意圖</div>
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <div class="mode-pill-toggle" id="bigVisualToggle" title="切換水量與電荷視覺呈現">
+            <span class="mode-pill-opt active" data-vis="water">💧 水量</span>
+            <span class="mode-pill-opt" data-vis="charge">⊖ 電荷</span>
+          </div>
+          <button class="qcv-tbl-btn" id="qcvTableBtn">📋 Q·C·V 單位表</button>
+          <span class="badge badge-amber" id="t3TauBadge">時間常數 τ = 3.0 s</span>
+        </div>
+      </div>
+      <div style="flex:1; min-height:0; position:relative;">
+        <div class="qcv-table-panel" id="qcvTablePanel">
+          <div class="qcv-tbl-head">
+            <span>Q、C、V 物理量與國際標準單位 (SI) 對照表</span>
+            <button class="qcv-tbl-close" id="qcvTableCloseBtn">✕ 收起</button>
+          </div>
+          <table class="qcv-table">
+            <thead>
+              <tr>
+                <th>符號</th>
+                <th>物理量名稱</th>
+                <th>英文全名</th>
+                <th>國際標準單位 (SI)</th>
+                <th>單位符號</th>
+                <th>物理意義</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="qcv-sym c-q">Q</span></td>
+                <td>電量 (電荷)</td>
+                <td>Charge</td>
+                <td>庫侖 (Coulomb)</td>
+                <td><span class="qcv-unit-sym">C</span></td>
+                <td>電容器儲存的電荷總量</td>
+              </tr>
+              <tr>
+                <td><span class="qcv-sym c-c">C</span></td>
+                <td>電容量</td>
+                <td>Capacitance</td>
+                <td>法拉 (Farad)</td>
+                <td><span class="qcv-unit-sym">F</span></td>
+                <td>電容器儲存電荷的能力</td>
+              </tr>
+              <tr>
+                <td><span class="qcv-sym c-v">V</span></td>
+                <td>電壓 (電位差)</td>
+                <td>Voltage</td>
+                <td>伏特 (Volt)</td>
+                <td><span class="qcv-unit-sym">V</span></td>
+                <td>電容器兩端板之間的電位差</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <svg id="bigBucketSvg" viewBox="0 0 520 300" preserveAspectRatio="xMidYMid meet">
+          <line x1="80" y1="68" x2="440" y2="68" stroke="#0f766e" stroke-width="2" stroke-dasharray="6 4"/>
+          <text x="444" y="72" font-size="11" font-weight="800" fill="#0f766e">電源上限 Vs = 10V</text>
+
+          <path d="M25,40 L170,40 L170,68" fill="none" stroke="#64748b" stroke-width="10" stroke-linecap="round"/>
+          <text id="bigInPipeLbl" x="25" y="28" font-size="11" font-weight="800" fill="#475569">進水管（接電源 Vs = 10V）</text>
+          <line id="bigInStream" x1="170" y1="68" x2="170" y2="245" stroke="#0ea5e9" stroke-width="8" opacity="0"/>
+
+          <path id="bigOutPipe" d="M360,235 L485,235" fill="none" stroke="#64748b" stroke-width="10" stroke-linecap="round"/>
+          <text id="bigOutPipeLbl" x="485" y="220" text-anchor="end" font-size="11" font-weight="800" fill="#475569">出水管（接負載放電）</text>
+          <line id="bigOutStream" x1="360" y1="235" x2="495" y2="235" stroke="#ef4444" stroke-width="8" opacity="0"/>
+
+          <rect id="bigWater" x="150" y="245" width="220" height="0" fill="#38bdf8" opacity="0.85"/>
+          <g id="bigChargeFill"></g>
+          <g id="bigChargeIn"></g>
+          <g id="bigChargeOut"></g>
+          <polyline id="bigWalls" points="150,62 150,245 370,245 370,62" fill="none" stroke="#0f172a" stroke-width="5" stroke-linejoin="round"/>
+
+          <text id="bigCLbl" x="260" y="274" text-anchor="middle" font-size="14" font-weight="800" fill="#d97706">底寬 = 電容 C (3.0 mF)</text>
+          <text id="bigVLbl" x="138" y="160" text-anchor="end" font-size="13" font-weight="800" fill="#0f766e">水位高 = V (0.0 V)</text>
+          <text id="bigQLbl" x="260" y="165" text-anchor="middle" font-size="18" font-weight="900" fill="#0f172a" opacity="0">Q = 0.0 mC</text>
+        </svg>
+      </div>
+    </div>
+
+    <div class="card" style="justify-content:center; gap:10px;">
+      <div class="formula-dark" style="padding:16px 12px;">
+        <div style="font-size:12px; color:#94a3b8;">電容儲電核心公式（水量 = 底寬 × 水位高）</div>
+        <div class="formula-big" style="font-size:32px; margin:4px 0;"><span class="c-q">Q</span> = <span class="c-c">C</span> × <span class="c-v">V</span></div>
+        <div style="font-size:16px; font-weight:800;">
+          <span class="c-q" id="bigQEq">0.0 mC</span> = <span class="c-c" id="bigCEq">3.0 mF</span> × <span class="c-v" id="bigVEq">0.0 V</span>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <button class="btn btn-charge" id="bigChargeBtn" style="padding:10px; font-size:14px;">開始充電（注水）</button>
+        <button class="btn btn-hold active" id="bigHoldBtn" style="padding:10px; font-size:14px;">斷開閥門（保持電量）</button>
+        <button class="btn btn-discharge" id="bigDischargeBtn" style="padding:10px; font-size:14px;">開始放電（排水）</button>
+        <div style="display:flex; gap:6px;">
+          <button class="btn" id="bigEmptyBtn">清空歸零 (V=0V)</button>
+          <button class="btn" id="bigFullBtn">直接充飽 (V=10V)</button>
+        </div>
+      </div>
+
+      <div class="slider-row" style="margin:4px 0;">
+        <div class="slider-label"><span>水桶底寬（電容 C）</span><span class="val-chip" id="bigCSliderVal">3.0 mF</span></div>
+        <input type="range" id="bigCSlider" min="1.0" max="5.0" step="0.5" value="3.0">
+      </div>
+
+      <div style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:12px; color:#334155; line-height:1.5;" id="bigDesc">
+        目前狀態：<b>斷開保持</b>。閥門關閉，水位不會改變；按下「開始充電」即可從上方注水觀察水位上升。
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Ending Animation Overlay: 3 V-t Curves Morph into 1 Universal Curve -->
+<div class="ending-overlay" id="endingOverlay">
+  <div class="ending-dialog">
+    <div class="ending-head">
+      <div class="ending-title">
+        <span class="badge" style="background:#dbeafe; color:#1d4ed8;">結尾發現</span>
+        原來所有電容的 V-t 圖都長一樣，只是比例在改變！
+      </div>
+      <button class="cover-rc-close" id="closeEndingBtn">✕ 收起</button>
+    </div>
+
+    <div class="ending-stage-banner">
+      <div>
+        <div class="ending-stage-text" id="endStageTitle">階段 1：三顆不同規格的電容（原始 V-t 圖）</div>
+        <div class="ending-stage-sub" id="endStageSub">電壓上限 Vs 與時間常數 τ 都不同，看起來是三條完全不同的曲線。</div>
+      </div>
+      <span class="badge badge-amber" id="endFormulaPill" style="font-size:12px; padding:4px 10px;">V(t) = Vs · (1 − e^(-t/τ))</span>
+    </div>
+
+    <div class="ending-canvas-box">
+      <canvas id="endingCanvas"></canvas>
+    </div>
+
+    <div class="ending-controls">
+      <div class="ending-legend">
+        <span style="color:#dc2626;"><i class="ending-swatch" style="background:#dc2626;"></i>電容 A (Vs=5V, τ=1s)</span>
+        <span style="color:#0f766e;"><i class="ending-swatch" style="background:#0f766e;"></i>電容 B (Vs=10V, τ=2.5s)</span>
+        <span style="color:#2563eb;"><i class="ending-swatch" style="background:#2563eb;"></i>電容 C (Vs=15V, τ=5s)</span>
+      </div>
+      <div class="ending-prog-wrap">
+        <button class="btn btn-charge active" id="endPlayBtn" style="flex:0 0 auto; padding:5px 12px;">▶ 播放變形</button>
+        <button class="btn" id="endResetBtn" style="flex:0 0 auto; padding:5px 10px;">↻ 重置</button>
+        <input type="range" id="endProgressSlider" min="0" max="100" step="0.5" value="0" title="手動拖動觀看 X/Y 軸變形重合過程">
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Drawing & Laser Overlay Canvases -->
+<canvas id="drawCanvas"></canvas>
+<canvas id="laserCanvas"></canvas>
+
+<div class="draw-toolbar" id="drawToolbar">
+  <div class="dt-header" id="dtDragHeader">
+    <span>🖌 S Pen 筆筒（手指僅操作按鈕）</span>
+    <button class="dt-btn" id="dtCloseBtn" style="padding:2px 6px; font-size:11px;">✕</button>
+  </div>
+  <div class="dt-row">
+    <button class="dt-btn active" data-tool="pen">✏️ 鋼筆</button>
+    <button class="dt-btn" data-tool="highlighter">🖍 螢光筆</button>
+    <button class="dt-btn" data-tool="laser">🔴 雷射筆(2s)</button>
+    <button class="dt-btn" data-tool="eraser">🧽 橡皮擦</button>
+  </div>
+  <div class="dt-row" style="justify-content:space-between;">
+    <div style="display:flex; gap:6px; align-items:center;">
+      <button class="dt-btn-color active" data-color="#dc2626" style="background:#dc2626;" title="紅色"></button>
+      <button class="dt-btn-color" data-color="#2563eb" style="background:#2563eb;" title="藍色"></button>
+      <button class="dt-btn-color" data-color="#0f172a" style="background:#0f172a;" title="黑色"></button>
+      <button class="dt-btn-color" data-color="#eab308" style="background:#eab308;" title="黃色"></button>
+    </div>
+    <div style="display:flex; gap:4px;">
+      <button class="dt-btn" id="drawUndoBtn">↩ 復原</button>
+      <button class="dt-btn" id="drawClearBtn" style="border-color:#fca5a5; color:#fecaca;">🗑 清除</button>
+    </div>
+  </div>
+  <div class="dt-param">
+    <span>粗細</span>
+    <input type="range" id="penSizeSlider" min="1" max="36" step="1" value="4">
+    <span class="dt-val" id="penSizeVal">4px</span>
+  </div>
+  <div class="dt-param">
+    <span>透明度</span>
+    <input type="range" id="penAlphaSlider" min="10" max="100" step="5" value="100">
+    <span class="dt-val" id="penAlphaVal">100%</span>
+  </div>
+</div>
+
+<!-- Draggable Pen-Cup Icon + Draw Toggle Switch -->
+<div class="pen-dock" id="penDock">
+  <span class="pen-drag-handle" id="penDragHandle" title="拖曳移動">⋮⋮</span>
+  <button class="pen-cup-btn" id="penCupBtn" title="開啟/收起筆筒">🖌️</button>
+  <label class="pen-switch" title="開：S Pen 作畫（手指仍可操作按鈕） / 關：關閉作畫">
+    <input type="checkbox" id="drawSwitchChk">
+    <span class="pen-slider"></span>
+  </label>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const k in attrs) node.setAttribute(k, attrs[k]);
+    return node;
+  }
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg; t.classList.add("show");
+    clearTimeout(t._tid);
+    t._tid = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+
+  // Tabs
+  const tabBtns = document.querySelectorAll(".tab-btn");
+  const panels = document.querySelectorAll(".panel");
+  tabBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      tabBtns.forEach(b => b.classList.remove("active"));
+      panels.forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById(btn.dataset.tab).classList.add("active");
+      if (btn.dataset.tab === "tab2") resizeVtCanvas();
+    });
+  });
+  document.getElementById("startReportBtn").addEventListener("click", () => {
+    const t1 = document.querySelector('.tab-btn[data-tab="tab3"]');
+    if (t1) t1.click();
+  });
+
+  // Cover RC circuit overlay toggle
+  const coverRcToggleBtn = document.getElementById("coverRcToggleBtn");
+  const coverRcOverlay = document.getElementById("coverRcOverlay");
+  const coverRcCloseBtn = document.getElementById("coverRcCloseBtn");
+  function setCoverRcOpen(isOpen) {
+    coverRcOverlay.classList.toggle("open", isOpen);
+    coverRcToggleBtn.classList.toggle("open", isOpen);
+    coverRcToggleBtn.textContent = isOpen ? "✕ 收起電路" : "⚡ RC電路圖";
+  }
+  coverRcToggleBtn.addEventListener("click", () => {
+    setCoverRcOpen(!coverRcOverlay.classList.contains("open"));
+  });
+  coverRcCloseBtn.addEventListener("click", () => setCoverRcOpen(false));
+  coverRcOverlay.addEventListener("click", e => {
+    if (e.target === coverRcOverlay) setCoverRcOpen(false);
+  });
+
+  // Fullscreen
+  document.getElementById("fsBtn").addEventListener("click", () => {
+    const docEl = document.documentElement;
+    if (!document.fullscreenElement) {
+      if (docEl.requestFullscreen) {
+        docEl.requestFullscreen().catch(() => {
+          showToast("若被內嵌頁限制，請點 Chrome「⋮」→「新增至主畫面」滿版開啟");
+        });
+      } else {
+        showToast("請點瀏覽器右上角「⋮」→「新增至主畫面」隱藏網址列");
+      }
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  });
+
+  // ===== Wire Click Callout Annotations (Tab 1) =====
+  let showTopCallout = false;
+  let showBotCallout = false;
+  const eCalloutTop = document.getElementById("eCalloutTop");
+  const eCalloutBot = document.getElementById("eCalloutBot");
+
+  function syncCallouts() {
+    eCalloutTop.style.opacity = showTopCallout ? "1" : "0";
+    eCalloutTop.style.pointerEvents = showTopCallout ? "auto" : "none";
+    eCalloutBot.style.opacity = showBotCallout ? "1" : "0";
+    eCalloutBot.style.pointerEvents = showBotCallout ? "auto" : "none";
+  }
+
+  document.getElementById("topWireHit").addEventListener("click", () => {
+    showTopCallout = !showTopCallout;
+    syncCallouts();
+  });
+  eCalloutTop.addEventListener("click", () => {
+    showTopCallout = false;
+    syncCallouts();
+  });
+  document.getElementById("botWireHit").addEventListener("click", () => {
+    showBotCallout = !showBotCallout;
+    syncCallouts();
+  });
+  eCalloutBot.addEventListener("click", () => {
+    showBotCallout = false;
+    syncCallouts();
+  });
+
+  // ===== TAB 1: Capacitor Structure & Physics-Corrected Loop Animation =====
+  let area = 3, dist = 3, er = 3000;
+  let animPlaying = true, animTime = 0, lockFull = false;
+  const CYCLE_SEC = 10;
+
+  const topCharges = document.getElementById("topCharges");
+  const botCharges = document.getElementById("botCharges");
+  const dipolesLayer = document.getElementById("dipolesLayer");
+  const fieldLines = document.getElementById("fieldLines");
+  const eLayerTop = document.getElementById("eLayerTop");
+  const eLayerBot = document.getElementById("eLayerBot");
+
+  function updateCapParams() {
+    document.getElementById("areaVal").textContent = area;
+    document.getElementById("distVal").textContent = dist;
+    const relC = er * (area / dist);
+    const fmt = relC >= 100 ? Math.round(relC).toLocaleString() : relC.toFixed(1);
+    document.getElementById("relCVal").textContent = fmt + "×";
+    const pct = Math.min(100, Math.max(4, (Math.log10(relC + 1) / Math.log10(16000)) * 100));
+    document.getElementById("relCBar").style.width = pct + "%";
+
+    const w = 180 + area * 48;
+    const x0 = 280 - w / 2;
+    const gap = 42 + dist * 16;
+    const topY = 140 - gap / 2;
+    const botY = 140 + gap / 2;
+
+    const topPlate = document.getElementById("topPlate");
+    const botPlate = document.getElementById("botPlate");
+    const dielRect = document.getElementById("dielRect");
+    topPlate.setAttribute("x", x0); topPlate.setAttribute("width", w); topPlate.setAttribute("y", topY - 24);
+    botPlate.setAttribute("x", x0); botPlate.setAttribute("width", w); botPlate.setAttribute("y", botY);
+    dielRect.setAttribute("x", x0); dielRect.setAttribute("width", w); dielRect.setAttribute("y", topY); dielRect.setAttribute("height", gap);
+
+    document.getElementById("lblTopPlate").setAttribute("x", x0 - 10);
+    document.getElementById("lblTopPlate").setAttribute("y", topY - 7);
+    document.getElementById("lblBotPlate").setAttribute("x", x0 - 10);
+    document.getElementById("lblBotPlate").setAttribute("y", botY + 17);
+
+    document.getElementById("lblD").setAttribute("x", x0 + w + 16);
+    document.getElementById("lblD").textContent = "d = " + dist;
+    document.getElementById("dimDTop").setAttribute("x1", x0 + w + 6);
+    document.getElementById("dimDTop").setAttribute("x2", x0 + w + 12);
+    document.getElementById("dimDTop").setAttribute("y1", topY);
+    document.getElementById("dimDTop").setAttribute("y2", topY);
+    document.getElementById("dimDBot").setAttribute("x1", x0 + w + 6);
+    document.getElementById("dimDBot").setAttribute("x2", x0 + w + 12);
+    document.getElementById("dimDBot").setAttribute("y1", botY);
+    document.getElementById("dimDBot").setAttribute("y2", botY);
+    document.getElementById("dimDLine").setAttribute("x1", x0 + w + 9);
+    document.getElementById("dimDLine").setAttribute("x2", x0 + w + 9);
+    document.getElementById("dimDLine").setAttribute("y1", topY);
+    document.getElementById("dimDLine").setAttribute("y2", botY);
+
+    buildCapInternals(x0, w, topY, botY, gap);
+  }
+
+  let dipoleNodes = [];
+  function buildCapInternals(x0, w, topY, botY, gap) {
+    topCharges.innerHTML = ""; botCharges.innerHTML = "";
+    dipolesLayer.innerHTML = ""; fieldLines.innerHTML = "";
+    dipoleNodes = [];
+    const count = area + 3;
+    for (let i = 0; i < count; i++) {
+      const cx = x0 + ((i + 0.5) * w) / count;
+      const tP = el("text", { x: cx, y: topY - 7, "text-anchor": "middle", "font-size": 15, "font-weight": 900, fill: "#fff" });
+      tP.textContent = "+"; topCharges.appendChild(tP);
+      const tM = el("text", { x: cx, y: botY + 17, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: "#fff" });
+      tM.textContent = "−"; botCharges.appendChild(tM);
+
+      fieldLines.appendChild(el("line", { x1: cx, y1: topY + 2, x2: cx, y2: botY - 2 }));
+    }
+
+    const cols = area + 2;
+    const rows = gap > 85 ? 2 : 1;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cx = x0 + ((c + 0.5) * w) / cols;
+        const cy = topY + ((r + 0.5) * gap) / rows;
+        const g = el("g", { transform: `translate(${cx},${cy})` });
+        const capsule = el("rect", { x: -7, y: -15, width: 14, height: 30, rx: 7, fill: "#fff", stroke: "#475569", "stroke-width": 1.2 });
+        const negDot = el("circle", { cx: 0, cy: -7, r: 4.5, fill: "#2563eb" });
+        const posDot = el("circle", { cx: 0, cy: 7, r: 4.5, fill: "#dc2626" });
+        const txtN = el("text", { x: 0, y: -4.5, "text-anchor": "middle", "font-size": 8, "font-weight": 900, fill: "#fff" });
+        txtN.textContent = "−";
+        const txtP = el("text", { x: 0, y: 9.8, "text-anchor": "middle", "font-size": 8, "font-weight": 900, fill: "#fff" });
+        txtP.textContent = "+";
+        g.appendChild(capsule); g.appendChild(negDot); g.appendChild(posDot); g.appendChild(txtN); g.appendChild(txtP);
+        dipolesLayer.appendChild(g);
+        const randAngle = ((r * 37 + c * 73) % 180) - 90;
+        dipoleNodes.push({ g, cx, cy, randAngle });
+      }
+    }
+  }
+
+  function renderTab1Anim(tSec) {
+    const t = lockFull ? 6.5 : (tSec % CYCLE_SEC);
+    let chargeFrac = 0, showElectrons = false, title = "", desc = "", pill = "";
+    if (t < 2.2) {
+      chargeFrac = 0;
+      title = "階段 1：尚未儲電（電中性）";
+      desc = "上下金屬板正負電荷數量相等，中間絕緣介質分子隨機排列。";
+      pill = "電中性";
+    } else if (t < 5.5) {
+      chargeFrac = (t - 2.2) / 3.3;
+      showElectrons = true;
+      title = "階段 2：抽離電子與介電極化";
+      desc = "電子從上極板被抽離（留下 +Q）並推向下極板（累積 -Q），偶極子藍(−)朝上、紅(+)朝下。";
+      pill = "充電中";
+    } else if (t < 8.5) {
+      chargeFrac = 1;
+      title = "階段 3：充飽儲能保持";
+      desc = "電子停止移動，極板鎖定 +Q（紅）與 −Q（藍），偶極子維持異性相吸對齊。";
+      pill = "已充飽 Q = C·V";
+    } else {
+      chargeFrac = 1 - (t - 8.5) / 1.5;
+      title = "階段 4：放電重置準備下一輪";
+      desc = "極板電荷逐漸中和，內部電場消失，偶極子恢復隨機排列。";
+      pill = "重置中";
+    }
+
+    document.getElementById("stageTitle").textContent = title;
+    document.getElementById("stageDesc").textContent = desc;
+    document.getElementById("stagePill").textContent = pill;
+    topCharges.setAttribute("opacity", chargeFrac.toFixed(2));
+    botCharges.setAttribute("opacity", chargeFrac.toFixed(2));
+    fieldLines.setAttribute("opacity", (chargeFrac * 0.65).toFixed(2));
+    document.getElementById("chargedPill").setAttribute("opacity", chargeFrac > 0.9 ? "1" : "0");
+
+    dipoleNodes.forEach(d => {
+      const ang = d.randAngle * (1 - chargeFrac);
+      d.g.setAttribute("transform", `translate(${d.cx},${d.cy}) rotate(${ang.toFixed(1)})`);
+    });
+
+    eLayerTop.innerHTML = ""; eLayerBot.innerHTML = "";
+    if (showElectrons) {
+      for (let i = 0; i < 3; i++) {
+        const p = ((t - 2.2) * 0.9 + i / 3) % 1;
+        const ty = 62 - p * 48;
+        const c1 = el("circle", { cx: 280, cy: ty, r: 5.5, fill: "#2563eb", stroke: "#fff", "stroke-width": 1.2 });
+        eLayerTop.appendChild(c1);
+        const by = 264 - p * 48;
+        const c2 = el("circle", { cx: 280, cy: by, r: 5.5, fill: "#2563eb", stroke: "#fff", "stroke-width": 1.2 });
+        eLayerBot.appendChild(c2);
+      }
+    }
+  }
+
+  document.getElementById("areaSlider").addEventListener("input", e => { area = +e.target.value; updateCapParams(); });
+  document.getElementById("distSlider").addEventListener("input", e => { dist = +e.target.value; updateCapParams(); });
+  const MAT_INFO = {
+    mlcc: {
+      title: "陶瓷電容 (MLCC)｜高介電陶瓷",
+      tags: [{ text: "無極性", cls: "nonpol" }, { text: "高頻去耦", cls: "" }],
+      borderColor: "#d97706",
+      bg: "#fffbeb",
+      desc: "介質多為鈦酸鋇系陶瓷（常見 Class II），體積小、反應快，常用於手機與主機板的高頻濾波與去耦。"
+    },
+    alum: {
+      title: "鋁電解電容｜氧化鋁薄膜",
+      tags: [{ text: "有正負極", cls: "pol" }, { text: "大容量濾波", cls: "" }],
+      borderColor: "#2563eb",
+      bg: "#eff6ff",
+      desc: "雖 εr 不算高，但靠「極薄氧化層（d 極小）＋蝕刻鋁箔（A 超大）」做出大容量；通常有極性，常見於電源穩壓與整流濾波。"
+    },
+    film: {
+      title: "塑膠薄膜電容 (PP / PET)｜塑膠薄膜",
+      tags: [{ text: "無極性", cls: "nonpol" }, { text: "高耐壓穩定", cls: "" }],
+      borderColor: "#0f766e",
+      bg: "#f0fdfa",
+      desc: "介質為聚丙烯或聚酯薄膜，損耗低、穩定度與耐壓通常較佳（部分金屬化薄膜具自癒性），常見於音響、馬達與交流／高壓電路。"
+    }
+  };
+  function updateMatInfo(key) {
+    const info = MAT_INFO[key];
+    if (!info) return;
+    const box = document.getElementById("matInfoBox");
+    box.style.borderLeftColor = info.borderColor;
+    box.style.background = info.bg;
+    document.getElementById("matInfoName").textContent = info.title;
+    const tagsEl = document.getElementById("matInfoTags");
+    tagsEl.innerHTML = info.tags.map(t => `<span class="mat-tag ${t.cls}">${t.text}</span>`).join("");
+    document.getElementById("matInfoDesc").textContent = info.desc;
+  }
+  updateMatInfo("mlcc");
+
+  document.querySelectorAll(".mat-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".mat-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      er = parseFloat(btn.dataset.er);
+      document.getElementById("t1MatBadge").textContent = `${btn.dataset.name} · εr ≈ ${btn.dataset.range}`;
+      updateMatInfo(btn.dataset.mat);
+      updateCapParams();
+    });
+  });
+  document.getElementById("animToggleBtn").addEventListener("click", e => {
+    animPlaying = !animPlaying;
+    e.target.textContent = animPlaying ? "⏸ 暫停" : "▶ 播放";
+  });
+  document.getElementById("animRestartBtn").addEventListener("click", () => {
+    animTime = 0; lockFull = false; document.getElementById("lockFullChk").checked = false;
+  });
+  document.getElementById("lockFullChk").addEventListener("change", e => { lockFull = e.target.checked; });
+
+  updateCapParams();
+
+  // ===== TAB 2: RC Circuit + Mini Bucket + Fixed Crosshair V-t Graph =====
+  const Vs = 10.0, R_val = 1000;
+  let rcMode = "hold";
+  let rcPaused = false;
+  let rcC_mF = 2.0;
+  let rcV = 0.0, rcI = 0.0, rcT = 0.0;
+  let vtHistory = [{ t: 0, v: 0, mode: "hold" }];
+  let vtScrollPct = 100;
+
+  function setRcMode(m) {
+    rcMode = m;
+    document.getElementById("rcChargeBtn").classList.toggle("active", m === "charge");
+    document.getElementById("rcHoldBtn").classList.toggle("active", m === "hold");
+    document.getElementById("rcDischargeBtn").classList.toggle("active", m === "discharge");
+    const arm = document.getElementById("swArm");
+    if (m === "charge") { arm.setAttribute("x2", 190); arm.setAttribute("y2", 35); }
+    else if (m === "discharge") { arm.setAttribute("x2", 260); arm.setAttribute("y2", 35); }
+    else { arm.setAttribute("x2", 225); arm.setAttribute("y2", 15); }
+  }
+  document.getElementById("rcChargeBtn").addEventListener("click", () => setRcMode("charge"));
+  document.getElementById("rcHoldBtn").addEventListener("click", () => setRcMode("hold"));
+  document.getElementById("rcDischargeBtn").addEventListener("click", () => setRcMode("discharge"));
+  document.getElementById("vtPauseBtn").addEventListener("click", e => {
+    rcPaused = !rcPaused;
+    e.target.textContent = rcPaused ? "▶ 繼續" : "⏸ 暫停";
+  });
+  document.getElementById("rcResetBtn").addEventListener("click", () => {
+    rcV = 0; rcI = 0; rcT = 0; vtHistory = [{ t: 0, v: 0, mode: "hold" }];
+    vtScrollPct = 100; document.getElementById("vtScrollSlider").value = 100;
+    rcPaused = false;
+    document.getElementById("vtPauseBtn").textContent = "⏸ 暫停";
+    setRcMode("hold");
+  });
+  document.getElementById("miniCSlider").addEventListener("input", e => {
+    rcC_mF = parseFloat(e.target.value);
+    document.getElementById("miniCSliderVal").textContent = rcC_mF.toFixed(1) + " mF";
+    document.getElementById("t2CapBadge").textContent = "C = " + rcC_mF.toFixed(1) + " mF";
+    updateMiniBucketVisual();
+  });
+  document.getElementById("vtScrollSlider").addEventListener("input", e => {
+    vtScrollPct = parseFloat(e.target.value);
+    document.getElementById("vtLiveBadge").textContent = vtScrollPct >= 99.5 ? "即時追蹤" : "檢視歷史";
+  });
+
+  function updateMiniBucketVisual() {
+    const w = 60 + rcC_mF * 24;
+    const xL = 130 - w / 2, xR = 130 + w / 2;
+    const hMax = 84;
+    const wh = (rcV / Vs) * hMax;
+    const water = document.getElementById("miniWater");
+    water.setAttribute("x", xL); water.setAttribute("width", w);
+    water.setAttribute("y", 122 - wh); water.setAttribute("height", wh);
+    document.getElementById("miniWalls").setAttribute("points", `${xL},35 ${xL},122 ${xR},122 ${xR},35`);
+    document.getElementById("miniStream").setAttribute("opacity", rcMode === "charge" && rcV < 9.9 ? "0.9" : "0");
+    document.getElementById("miniCLbl").textContent = `底寬 = C (${rcC_mF.toFixed(1)})`;
+    document.getElementById("miniVLbl").textContent = `V = ${rcV.toFixed(1)}V`;
+    document.getElementById("miniVLbl").setAttribute("x", xL - 6);
+    const Q = rcC_mF * rcV;
+    document.getElementById("miniQVal").textContent = Q.toFixed(1) + " mC";
+    document.getElementById("miniCVal").textContent = rcC_mF.toFixed(1) + " mF";
+    document.getElementById("miniVVal").textContent = rcV.toFixed(1) + " V";
+  }
+
+  const vtCanvas = document.getElementById("vtCanvas");
+  const vtCtx = vtCanvas.getContext("2d");
+  function resizeVtCanvas() {
+    const r = vtCanvas.parentElement.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return;
+    const dpr = window.devicePixelRatio || 1;
+    vtCanvas.width = r.width * dpr; vtCanvas.height = r.height * dpr;
+    vtCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", resizeVtCanvas);
+
+  function drawVtGraph() {
+    const r = vtCanvas.parentElement.getBoundingClientRect();
+    const W = r.width, H = r.height;
+    if (W < 10 || H < 10) return;
+    if (vtCanvas.width === 0) resizeVtCanvas();
+
+    vtCtx.clearRect(0, 0, W, H);
+    const padL = 34, padR = 12, padT = 16, padB = 22;
+    const pW = W - padL - padR, pH = H - padT - padB;
+    const midX = padL + pW / 2;
+    const windowSec = 10;
+
+    const maxT = rcT;
+    const centerT = (vtScrollPct / 100) * maxT;
+    const tLeft = centerT - windowSec / 2;
+    const tRight = centerT + windowSec / 2;
+
+    vtCtx.strokeStyle = "#e2e8f0"; vtCtx.lineWidth = 1;
+    for (let v = 0; v <= 10; v += 2) {
+      const y = padT + pH - (v / 10) * pH;
+      vtCtx.beginPath(); vtCtx.moveTo(padL, y); vtCtx.lineTo(W - padR, y); vtCtx.stroke();
+      vtCtx.fillStyle = "#64748b"; vtCtx.font = "10px sans-serif"; vtCtx.textAlign = "right";
+      vtCtx.fillText(v + "V", padL - 5, y + 3);
+    }
+
+    const yVs = padT;
+    vtCtx.save();
+    vtCtx.strokeStyle = "#0f766e"; vtCtx.setLineDash([4, 4]);
+    vtCtx.beginPath(); vtCtx.moveTo(padL, yVs); vtCtx.lineTo(W - padR, yVs); vtCtx.stroke();
+    vtCtx.restore();
+
+    const firstTick = Math.ceil(tLeft / 2) * 2;
+    vtCtx.fillStyle = "#64748b"; vtCtx.textAlign = "center";
+    for (let tt = firstTick; tt <= tRight; tt += 2) {
+      if (tt < 0) continue;
+      const x = padL + ((tt - tLeft) / windowSec) * pW;
+      vtCtx.beginPath(); vtCtx.moveTo(x, padT); vtCtx.lineTo(x, H - padB); vtCtx.stroke();
+      vtCtx.fillText(tt + "s", x, H - 6);
+    }
+
+    vtCtx.strokeStyle = "#0f766e"; vtCtx.lineWidth = 2.8;
+    vtCtx.beginPath();
+    let started = false;
+    for (let i = 0; i < vtHistory.length; i++) {
+      const pt = vtHistory[i];
+      if (pt.t < tLeft - 0.5 || pt.t > tRight + 0.5) continue;
+      const x = padL + ((pt.t - tLeft) / windowSec) * pW;
+      const y = padT + pH - (pt.v / 10) * pH;
+      if (!started) { vtCtx.moveTo(x, y); started = true; } else vtCtx.lineTo(x, y);
+    }
+    vtCtx.stroke();
+
+    vtCtx.save();
+    vtCtx.strokeStyle = "#dc2626"; vtCtx.lineWidth = 2; vtCtx.setLineDash([5, 3]);
+    vtCtx.beginPath(); vtCtx.moveTo(midX, padT); vtCtx.lineTo(midX, H - padB); vtCtx.stroke();
+    vtCtx.restore();
+
+    let best = vtHistory[0];
+    let minD = Infinity;
+    for (let i = 0; i < vtHistory.length; i++) {
+      const d = Math.abs(vtHistory[i].t - centerT);
+      if (d < minD) { minD = d; best = vtHistory[i]; }
+    }
+    if (best) {
+      const by = padT + pH - (best.v / 10) * pH;
+      vtCtx.fillStyle = "#dc2626";
+      vtCtx.beginPath(); vtCtx.arc(midX, by, 5, 0, Math.PI * 2); vtCtx.fill();
+      const mText = best.mode === "charge" ? "充電中" : best.mode === "discharge" ? "放電中" : "斷開儲電";
+      document.getElementById("vtCenterVal").textContent = `t = ${best.t.toFixed(2)} s ｜ Vc = ${best.v.toFixed(2)} V ｜ ${mText}`;
+    }
+    document.getElementById("vtTimeRange").textContent = `總時間 ${rcT.toFixed(2)} s`;
+  }
+
+  // ===== TAB 3: Standalone Big Bucket =====
+  let bigMode = "hold", bigC_mF = 3.0, bigV = 0.0;
+  let bigVisualMode = "water"; // "water" | "charge"
+  let chargeFlowPhase = 0;
+  const bigChargeFill = document.getElementById("bigChargeFill");
+  const bigChargeIn = document.getElementById("bigChargeIn");
+  const bigChargeOut = document.getElementById("bigChargeOut");
+
+  document.getElementById("bigVisualToggle").addEventListener("click", e => {
+    const opt = e.target.closest(".mode-pill-opt");
+    if (opt) {
+      bigVisualMode = opt.dataset.vis;
+    } else {
+      bigVisualMode = (bigVisualMode === "water") ? "charge" : "water";
+    }
+    document.querySelectorAll("#bigVisualToggle .mode-pill-opt").forEach(sp => {
+      const isAct = sp.dataset.vis === bigVisualMode;
+      sp.classList.toggle("active", isAct);
+      sp.classList.toggle("charge-mode", isAct && bigVisualMode === "charge");
+    });
+    const isChg = bigVisualMode === "charge";
+    document.getElementById("bigInPipeLbl").textContent = isChg ? "電荷注入（接電源 Vs = 10V）" : "進水管（接電源 Vs = 10V）";
+    document.getElementById("bigOutPipeLbl").textContent = isChg ? "電荷流出（接負載放電）" : "出水管（接負載放電）";
+    document.getElementById("bigChargeBtn").textContent = isChg ? "開始充電（注入電荷）" : "開始充電（注水）";
+    document.getElementById("bigDischargeBtn").textContent = isChg ? "開始放電（釋放電荷）" : "開始放電（排水）";
+    setBigMode(bigMode);
+    updateBigBucket();
+  });
+
+  function makeChargeParticle(cx, cy, r) {
+    const g = el("g", { transform: `translate(${cx.toFixed(1)},${cy.toFixed(1)})` });
+    g.appendChild(el("circle", { cx: 0, cy: 0, r: r, fill: "#eff6ff", stroke: "#2563eb", "stroke-width": 1.8 }));
+    g.appendChild(el("line", { x1: -r * 0.52, y1: 0, x2: r * 0.52, y2: 0, stroke: "#2563eb", "stroke-width": 1.8, "stroke-linecap": "round" }));
+    return g;
+  }
+  const qcvTableBtn = document.getElementById("qcvTableBtn");
+  const qcvTablePanel = document.getElementById("qcvTablePanel");
+  const qcvTableCloseBtn = document.getElementById("qcvTableCloseBtn");
+  function setQcvTableOpen(open) {
+    qcvTablePanel.classList.toggle("open", open);
+    qcvTableBtn.classList.toggle("active", open);
+    qcvTableBtn.textContent = open ? "✕ 隱藏單位表" : "📋 Q·C·V 單位表";
+  }
+  qcvTableBtn.addEventListener("click", () => {
+    setQcvTableOpen(!qcvTablePanel.classList.contains("open"));
+  });
+  qcvTableCloseBtn.addEventListener("click", () => setQcvTableOpen(false));
+  function setBigMode(m) {
+    bigMode = m;
+    document.getElementById("bigChargeBtn").classList.toggle("active", m === "charge");
+    document.getElementById("bigHoldBtn").classList.toggle("active", m === "hold");
+    document.getElementById("bigDischargeBtn").classList.toggle("active", m === "discharge");
+    const desc = document.getElementById("bigDesc");
+    const isChg = bigVisualMode === "charge";
+    if (m === "charge") {
+      desc.innerHTML = isChg
+        ? "目前狀態：<b>充電（注入電荷）</b>。電荷顆粒 ⊖ 持續累積在電容內，越接近上限 10V，流入越慢。"
+        : "目前狀態：<b>充電（注水）</b>。電源推水進入水桶，水位高 V 越接近上限 10V，進水速度越慢。";
+    } else if (m === "discharge") {
+      desc.innerHTML = isChg
+        ? "目前狀態：<b>放電（釋放電荷）</b>。累積的電荷 ⊖ 從出口流向負載，剩餘電量 Q 與電壓 V 呈指數下降。"
+        : "目前狀態：<b>放電（排水）</b>。拔掉電源接上負載，水從底部流出，水位高 V 呈指數下降。";
+    } else {
+      desc.innerHTML = isChg
+        ? "目前狀態：<b>斷開保持</b>。電路斷開，已累積的電荷 ⊖ 鎖在電容裡，電量 Q 與電壓 V 維持不變。"
+        : "目前狀態：<b>斷開保持</b>。閥門關閉，水量 Q 被鎖在電容裡，水位高 V 維持不變。";
+    }
+  }
+  document.getElementById("bigChargeBtn").addEventListener("click", () => setBigMode("charge"));
+  document.getElementById("bigHoldBtn").addEventListener("click", () => setBigMode("hold"));
+  document.getElementById("bigDischargeBtn").addEventListener("click", () => setBigMode("discharge"));
+  document.getElementById("bigEmptyBtn").addEventListener("click", () => { bigV = 0; setBigMode("hold"); updateBigBucket(); });
+  document.getElementById("bigFullBtn").addEventListener("click", () => { bigV = 10; setBigMode("hold"); updateBigBucket(); });
+  document.getElementById("bigCSlider").addEventListener("input", e => {
+    bigC_mF = parseFloat(e.target.value);
+    document.getElementById("bigCSliderVal").textContent = bigC_mF.toFixed(1) + " mF";
+    document.getElementById("t3TauBadge").textContent = "時間常數 τ = " + bigC_mF.toFixed(1) + " s";
+    updateBigBucket();
+  });
+
+  function updateBigBucket() {
+    const w = 120 + bigC_mF * 40;
+    const xL = 260 - w / 2, xR = 260 + w / 2;
+    const hMax = 177;
+    const wh = (bigV / 10) * hMax;
+    const water = document.getElementById("bigWater");
+    water.setAttribute("x", xL); water.setAttribute("width", w);
+    water.setAttribute("y", 245 - wh); water.setAttribute("height", wh);
+    document.getElementById("bigWalls").setAttribute("points", `${xL},62 ${xL},245 ${xR},245 ${xR},62`);
+    document.getElementById("bigOutPipe").setAttribute("d", `M${xR},235 L485,235`);
+    document.getElementById("bigOutStream").setAttribute("x1", xR);
+    document.getElementById("bigInStream").setAttribute("opacity", bigMode === "charge" && bigV < 9.95 ? "0.9" : "0");
+    document.getElementById("bigOutStream").setAttribute("opacity", bigMode === "discharge" && bigV > 0.05 ? "0.9" : "0");
+
+    const isChg = bigVisualMode === "charge";
+    water.setAttribute("opacity", isChg ? "0.12" : "0.85");
+    if (isChg) {
+      document.getElementById("bigInStream").setAttribute("opacity", "0");
+      document.getElementById("bigOutStream").setAttribute("opacity", "0");
+
+      // Render stacked charge particles inside bucket matching width C and height V
+      bigChargeFill.innerHTML = "";
+      const r = 7.5;
+      const step = 19;
+      const pad = 12;
+      const cols = Math.max(1, Math.floor((w - pad * 2) / step) + 1);
+      const maxRows = Math.floor((hMax - 12) / step) + 1;
+      const totalSlots = cols * maxRows;
+      const filledCount = Math.round((bigV / 10) * totalSlots);
+      const startX = xL + (w - (cols - 1) * step) / 2;
+      for (let idx = 0; idx < filledCount; idx++) {
+        const row = Math.floor(idx / cols);
+        const col = idx % cols;
+        const cx = startX + col * step;
+        const cy = 245 - 11 - row * step;
+        if (cy >= 68) {
+          bigChargeFill.appendChild(makeChargeParticle(cx, cy, r));
+        }
+      }
+
+      // Render flowing charge particles from inlet pipe when charging
+      bigChargeIn.innerHTML = "";
+      if (bigMode === "charge" && bigV < 9.95) {
+        const topWaterY = Math.max(82, 245 - wh);
+        for (let k = 0; k < 4; k++) {
+          const p = (chargeFlowPhase + k * 0.25) % 1;
+          const py = 68 + p * (topWaterY - 68);
+          bigChargeIn.appendChild(makeChargeParticle(170, py, 7));
+        }
+      }
+
+      // Render flowing charge particles out of outlet pipe when discharging
+      bigChargeOut.innerHTML = "";
+      if (bigMode === "discharge" && bigV > 0.05) {
+        for (let k = 0; k < 4; k++) {
+          const p = (chargeFlowPhase + k * 0.25) % 1;
+          const px = xR + 8 + p * (492 - xR - 8);
+          bigChargeOut.appendChild(makeChargeParticle(px, 235, 7));
+        }
+      }
+    } else {
+      bigChargeFill.innerHTML = "";
+      bigChargeIn.innerHTML = "";
+      bigChargeOut.innerHTML = "";
+    }
+
+    const Q = bigC_mF * bigV;
+    document.getElementById("bigCLbl").textContent = `底寬 = 電容 C (${bigC_mF.toFixed(1)} mF)`;
+    document.getElementById("bigVLbl").textContent = isChg ? `電位高 = V (${bigV.toFixed(1)} V)` : `水位高 = V (${bigV.toFixed(1)} V)`;
+    document.getElementById("bigVLbl").setAttribute("x", xL - 12);
+    const qLbl = document.getElementById("bigQLbl");
+    qLbl.textContent = `Q = ${Q.toFixed(1)} mC`;
+    qLbl.setAttribute("opacity", (!isChg && wh > 28) ? "1" : "0");
+    document.getElementById("bigQEq").textContent = Q.toFixed(1) + " mC";
+    document.getElementById("bigCEq").textContent = bigC_mF.toFixed(1) + " mF";
+    document.getElementById("bigVEq").textContent = bigV.toFixed(1) + " V";
+  }
+
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+
+    if (animPlaying && !lockFull) animTime += dt;
+    renderTab1Anim(animTime);
+
+    const tau2 = rcC_mF;
+    if (!rcPaused) {
+      rcT += dt;
+      if (rcMode === "charge") {
+        rcV = Vs - (Vs - rcV) * Math.exp(-dt / tau2);
+        rcI = (Vs - rcV) / R_val * 1000;
+      } else if (rcMode === "discharge") {
+        rcV = rcV * Math.exp(-dt / tau2);
+        rcI = -rcV / R_val * 1000;
+      } else {
+        rcI = 0;
+      }
+      vtHistory.push({ t: rcT, v: rcV, mode: rcMode });
+      if (vtHistory.length > 2400) vtHistory.shift();
+    }
+
+    const arrow = document.getElementById("curArrow");
+    const bulb = document.getElementById("bulbCircle");
+    document.getElementById("rcIBadge").textContent = `I = ${rcI >= 0 ? "" : "−"}${Math.abs(rcI).toFixed(2)} mA`;
+    if (Math.abs(rcI) > 0.05) {
+      arrow.setAttribute("opacity", "1");
+      if (rcI > 0) {
+        document.getElementById("curLine").setAttribute("stroke", "#0f766e");
+        document.getElementById("curHead").setAttribute("fill", "#0f766e");
+        document.getElementById("curHead").setAttribute("points", "210,45 220,50 210,55");
+        document.getElementById("curText").setAttribute("fill", "#0f766e");
+        document.getElementById("curText").textContent = "I > 0";
+        bulb.setAttribute("fill", "#f8fafc");
+      } else {
+        document.getElementById("curLine").setAttribute("stroke", "#dc2626");
+        document.getElementById("curHead").setAttribute("fill", "#dc2626");
+        document.getElementById("curHead").setAttribute("points", "175,45 165,50 175,55");
+        document.getElementById("curText").setAttribute("fill", "#dc2626");
+        document.getElementById("curText").textContent = "I < 0";
+        const glow = Math.min(1, Math.abs(rcI) / 6);
+        bulb.setAttribute("fill", `rgba(253, 224, 71, ${glow.toFixed(2)})`);
+      }
+    } else {
+      arrow.setAttribute("opacity", "0");
+      bulb.setAttribute("fill", "#f8fafc");
+    }
+
+    updateMiniBucketVisual();
+    if (document.getElementById("tab2").classList.contains("active")) drawVtGraph();
+
+    const tau3 = bigC_mF;
+    chargeFlowPhase = (chargeFlowPhase + dt * 1.1) % 1;
+    if (bigMode === "charge") bigV = 10 - (10 - bigV) * Math.exp(-dt / tau3);
+    else if (bigMode === "discharge") bigV = bigV * Math.exp(-dt / tau3);
+    updateBigBucket();
+
+    requestAnimationFrame(loop);
+  }
+  updateBigBucket();
+  requestAnimationFrame(loop);
+
+  // ===== Drawing, Highlighter, Laser (2s fade) & Eraser Overlay (S Pen Fixed) =====
+  const drawCanvas = document.getElementById("drawCanvas");
+  const drawCtx = drawCanvas.getContext("2d");
+  const laserCanvas = document.getElementById("laserCanvas");
+  const laserCtx = laserCanvas.getContext("2d");
+  const penDock = document.getElementById("penDock");
+  const penCupBtn = document.getElementById("penCupBtn");
+  const drawSwitchChk = document.getElementById("drawSwitchChk");
+  const drawToolbar = document.getElementById("drawToolbar");
+
+  // Offscreen cache canvas holding committed strokes (avoids toDataURL lag and resize wipe)
+  const committedCanvas = document.createElement("canvas");
+  const committedCtx = committedCanvas.getContext("2d");
+
+  let drawModeOn = false;
+  let toolbarOpen = false;
+  let curTool = "pen"; // pen | highlighter | laser | eraser
+  let curColor = "#dc2626";
+  let curSize = 4;
+  let curAlpha = 1.0;
+
+  let isPointerDown = false;
+  let activePenId = null;
+  let liveStroke = null;
+  let lastPt = null;
+  let lastPenDrawEnd = 0;
+  let lastPenDownTarget = null;
+  let penStartedOnUi = false;
+
+  // Vector stroke history: entries are either
+  // { tool: "pen"|"highlighter"|"eraser", color, size, alpha, pts: [{nx, ny}, ...] }
+  // or { tool: "clear" }
+  const strokes = [];
+  let laserTrails = []; // { nx1, ny1, nx2, ny2, color, size, t }
+
+  let drawW = window.innerWidth || 1;
+  let drawH = window.innerHeight || 1;
+  let drawDpr = window.devicePixelRatio || 1;
+
+  function renderSingleStroke(ctx, st) {
+    if (!st || st.tool === "clear" || !st.pts || st.pts.length === 0) return;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    if (st.tool === "eraser") {
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.globalAlpha = 1.0;
+      ctx.strokeStyle = "rgba(0,0,0,1)";
+      ctx.fillStyle = "rgba(0,0,0,1)";
+    } else {
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = st.alpha;
+      ctx.strokeStyle = st.color;
+      ctx.fillStyle = st.color;
+    }
+
+    const pts = st.pts;
+    if (pts.length === 1) {
+      ctx.beginPath();
+      ctx.arc(pts[0].nx * drawW, pts[0].ny * drawH, st.size / 2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (pts.length === 2) {
+      ctx.lineWidth = st.size;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].nx * drawW, pts[0].ny * drawH);
+      ctx.lineTo(pts[1].nx * drawW, pts[1].ny * drawH);
+      ctx.stroke();
+    } else {
+      ctx.lineWidth = st.size;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].nx * drawW, pts[0].ny * drawH);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const xc = (pts[i].nx + pts[i + 1].nx) * 0.5 * drawW;
+        const yc = (pts[i].ny + pts[i + 1].ny) * 0.5 * drawH;
+        ctx.quadraticCurveTo(pts[i].nx * drawW, pts[i].ny * drawH, xc, yc);
+      }
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last.nx * drawW, last.ny * drawH);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function syncDrawFromCommitted() {
+    drawCtx.save();
+    drawCtx.setTransform(drawDpr, 0, 0, drawDpr, 0, 0);
+    drawCtx.clearRect(0, 0, drawW, drawH);
+    drawCtx.globalCompositeOperation = "source-over";
+    drawCtx.globalAlpha = 1;
+    drawCtx.drawImage(committedCanvas, 0, 0, drawW, drawH);
+    drawCtx.restore();
+  }
+
+  function replayStrokes() {
+    committedCtx.save();
+    committedCtx.setTransform(drawDpr, 0, 0, drawDpr, 0, 0);
+    committedCtx.clearRect(0, 0, drawW, drawH);
+    committedCtx.restore();
+
+    let startIdx = 0;
+    for (let i = strokes.length - 1; i >= 0; i--) {
+      if (strokes[i].tool === "clear") {
+        startIdx = i + 1;
+        break;
+      }
+    }
+    for (let i = startIdx; i < strokes.length; i++) {
+      renderSingleStroke(committedCtx, strokes[i]);
+    }
+    syncDrawFromCommitted();
+    if (liveStroke) {
+      renderSingleStroke(drawCtx, liveStroke);
+    }
+  }
+
+  function resizeDrawCanvases() {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = drawCanvas.getBoundingClientRect();
+    const W = rect.width || window.innerWidth;
+    const H = rect.height || window.innerHeight;
+    if (W < 1 || H < 1) return;
+
+    const pxW = Math.round(W * dpr);
+    const pxH = Math.round(H * dpr);
+
+    // Guard: never wipe the canvas when dimensions/dpr haven't actually changed
+    if (drawCanvas.width === pxW && drawCanvas.height === pxH &&
+        committedCanvas.width === pxW && committedCanvas.height === pxH &&
+        drawW === W && drawH === H && drawDpr === dpr) {
+      return;
+    }
+
+    drawW = W;
+    drawH = H;
+    drawDpr = dpr;
+
+    drawCanvas.width = pxW;
+    drawCanvas.height = pxH;
+    drawCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    committedCanvas.width = pxW;
+    committedCanvas.height = pxH;
+    committedCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    laserCanvas.width = pxW;
+    laserCanvas.height = pxH;
+    laserCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Synchronous instant redraw from vector history (zero flicker, zero lost ink)
+    replayStrokes();
+  }
+  resizeDrawCanvases();
+  window.addEventListener("resize", resizeDrawCanvases);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", resizeDrawCanvases);
+  }
+
+  function syncDrawMode() {
+    drawSwitchChk.checked = drawModeOn;
+    penCupBtn.classList.toggle("open", toolbarOpen);
+    drawToolbar.classList.toggle("open", toolbarOpen);
+    document.documentElement.classList.toggle("spen-draw-on", drawModeOn);
+    document.body.classList.toggle("spen-draw-on", drawModeOn);
+  }
+
+  drawSwitchChk.addEventListener("change", e => {
+    if (!e.target.checked && isPointerDown) {
+      finalizeStroke();
+    }
+    drawModeOn = e.target.checked;
+    syncDrawMode();
+    if (drawModeOn) {
+      showToast("已開啟 S Pen 作畫（手指觸控僅操作按鈕）");
+    }
+  });
+
+  function positionToolbarNearDock() {
+    const r = penDock.getBoundingClientRect();
+    const tbW = drawToolbar.offsetWidth || 260;
+    const tbH = drawToolbar.offsetHeight || 190;
+    let left = r.left + r.width / 2 - tbW / 2;
+    let top = r.top - tbH - 10;
+    if (top < 8) top = r.bottom + 10;
+    left = Math.max(8, Math.min(window.innerWidth - tbW - 8, left));
+    top = Math.max(8, Math.min(window.innerHeight - tbH - 8, top));
+    drawToolbar.style.left = left + "px";
+    drawToolbar.style.top = top + "px";
+    drawToolbar.style.right = "auto";
+    drawToolbar.style.bottom = "auto";
+  }
+
+  let dockMoved = false;
+  penCupBtn.addEventListener("click", () => {
+    if (dockMoved) { dockMoved = false; return; }
+    toolbarOpen = !toolbarOpen;
+    syncDrawMode();
+    if (toolbarOpen) positionToolbarNearDock();
+  });
+  document.getElementById("dtCloseBtn").addEventListener("click", () => {
+    toolbarOpen = false;
+    syncDrawMode();
+  });
+
+  // Generic draggable helper: only capture pointer after >5px move so child button clicks always fire
+  function makeDraggable(boxEl, handleEl, isDock, onDragEnd) {
+    let tracking = false, dragging = false, dragId = null;
+    let startX = 0, startY = 0, origL = 0, origT = 0;
+    handleEl.addEventListener("pointerdown", e => {
+      if (e.target.closest("label") || e.target.tagName === "INPUT") return;
+      tracking = true;
+      dragging = false;
+      dragId = e.pointerId;
+      if (isDock) dockMoved = false;
+      const rect = boxEl.getBoundingClientRect();
+      origL = rect.left; origT = rect.top;
+      startX = e.clientX; startY = e.clientY;
+    });
+    handleEl.addEventListener("pointermove", e => {
+      if (!tracking || e.pointerId !== dragId) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (!dragging && Math.hypot(dx, dy) > 6) {
+        dragging = true;
+        if (isDock) dockMoved = true;
+        boxEl.style.left = origL + "px";
+        boxEl.style.top = origT + "px";
+        boxEl.style.right = "auto";
+        boxEl.style.bottom = "auto";
+        try { handleEl.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      if (!dragging) return;
+      const maxL = window.innerWidth - boxEl.offsetWidth - 6;
+      const maxT = window.innerHeight - boxEl.offsetHeight - 6;
+      boxEl.style.left = Math.max(6, Math.min(maxL, origL + dx)) + "px";
+      boxEl.style.top = Math.max(6, Math.min(maxT, origT + dy)) + "px";
+      e.preventDefault();
+    });
+    const endDrag = e => {
+      if (!tracking || e.pointerId !== dragId) return;
+      const wasDragging = dragging;
+      tracking = false; dragging = false;
+      try { if (handleEl.hasPointerCapture(e.pointerId)) handleEl.releasePointerCapture(e.pointerId); } catch (_) {}
+      dragId = null;
+      if (wasDragging && onDragEnd) onDragEnd();
+    };
+    handleEl.addEventListener("pointerup", endDrag);
+    handleEl.addEventListener("pointercancel", endDrag);
+  }
+
+  makeDraggable(penDock, penDock, true, () => {
+    if (toolbarOpen) positionToolbarNearDock();
+  });
+  makeDraggable(drawToolbar, document.getElementById("dtDragHeader"), false);
+
+  const penSizeSlider = document.getElementById("penSizeSlider");
+  const penSizeVal = document.getElementById("penSizeVal");
+  const penAlphaSlider = document.getElementById("penAlphaSlider");
+  const penAlphaVal = document.getElementById("penAlphaVal");
+
+  function applyToolDefaults(tool) {
+    if (tool === "pen") {
+      curSize = 4; curAlpha = 1.0;
+    } else if (tool === "highlighter") {
+      curSize = 18; curAlpha = 0.35;
+    } else if (tool === "laser") {
+      curSize = 6; curAlpha = 1.0;
+    } else if (tool === "eraser") {
+      curSize = 24; curAlpha = 1.0;
+    }
+    penSizeSlider.value = curSize;
+    penSizeVal.textContent = curSize + "px";
+    penAlphaSlider.value = Math.round(curAlpha * 100);
+    penAlphaVal.textContent = Math.round(curAlpha * 100) + "%";
+  }
+
+  document.querySelectorAll(".dt-btn[data-tool]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".dt-btn[data-tool]").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      curTool = btn.dataset.tool;
+      applyToolDefaults(curTool);
+      syncDrawMode();
+    });
+  });
+
+  document.querySelectorAll(".dt-btn-color").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".dt-btn-color").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      curColor = btn.dataset.color;
+    });
+  });
+
+  penSizeSlider.addEventListener("input", e => {
+    curSize = parseInt(e.target.value, 10);
+    penSizeVal.textContent = curSize + "px";
+  });
+  penAlphaSlider.addEventListener("input", e => {
+    curAlpha = parseInt(e.target.value, 10) / 100;
+    penAlphaVal.textContent = Math.round(curAlpha * 100) + "%";
+  });
+
+  document.getElementById("drawUndoBtn").addEventListener("click", () => {
+    if (isPointerDown) finalizeStroke();
+    if (strokes.length === 0) return;
+    strokes.pop();
+    replayStrokes();
+  });
+
+  document.getElementById("drawClearBtn").addEventListener("click", () => {
+    if (isPointerDown) finalizeStroke();
+    // Only push a clear marker if there is visible content since the last clear
+    let hasVisible = false;
+    for (let i = strokes.length - 1; i >= 0; i--) {
+      if (strokes[i].tool === "clear") break;
+      hasVisible = true;
+      break;
+    }
+    if (hasVisible) {
+      strokes.push({ tool: "clear" });
+      replayStrokes();
+    }
+    laserTrails = [];
+  });
+
+  function getPt(e) {
+    const cv = (curTool === "laser") ? laserCanvas : drawCanvas;
+    const rect = cv.getBoundingClientRect();
+    const w = rect.width || drawW || window.innerWidth;
+    const h = rect.height || drawH || window.innerHeight;
+    const x = (e.clientX - rect.left) * (drawW / w);
+    const y = (e.clientY - rect.top) * (drawH / h);
+    return { x, y, nx: x / drawW, ny: y / drawH };
+  }
+
+  function isPenUiTarget(target) {
+    return target && target.closest && (target.closest("#penDock") || target.closest("#drawToolbar"));
+  }
+
+  function finalizeStroke() {
+    if (!isPointerDown) return;
+    const pid = activePenId;
+    isPointerDown = false;
+    activePenId = null;
+    lastPt = null;
+    lastPenDrawEnd = performance.now();
+
+    try {
+      if (pid !== null && document.documentElement.hasPointerCapture(pid)) {
+        document.documentElement.releasePointerCapture(pid);
+      }
+    } catch (_) {}
+
+    if (liveStroke && liveStroke.pts.length > 0) {
+      strokes.push(liveStroke);
+      if (strokes.length > 500) strokes.shift();
+      renderSingleStroke(committedCtx, liveStroke);
+      syncDrawFromCommitted();
+    }
+    liveStroke = null;
+  }
+
+  function drawIncrementalSegment(p1, p2, st) {
+    drawCtx.save();
+    drawCtx.lineCap = "round";
+    drawCtx.lineJoin = "round";
+    drawCtx.lineWidth = st.size;
+    if (st.tool === "eraser") {
+      drawCtx.globalCompositeOperation = "destination-out";
+      drawCtx.globalAlpha = 1.0;
+      drawCtx.strokeStyle = "rgba(0,0,0,1)";
+    } else {
+      drawCtx.globalCompositeOperation = "source-over";
+      drawCtx.globalAlpha = st.alpha;
+      drawCtx.strokeStyle = st.color;
+    }
+    drawCtx.beginPath();
+    drawCtx.moveTo(p1.x, p1.y);
+    drawCtx.lineTo(p2.x, p2.y);
+    drawCtx.stroke();
+    drawCtx.restore();
+  }
+
+  function appendMovePoint(ev) {
+    const pt = getPt(ev);
+    if (curTool === "laser") {
+      if (!lastPt) lastPt = pt;
+      laserTrails.push({
+        nx1: lastPt.nx, ny1: lastPt.ny,
+        nx2: pt.nx, ny2: pt.ny,
+        color: curColor, size: curSize, t: performance.now()
+      });
+      lastPt = pt;
+      return;
+    }
+    if (!liveStroke) return;
+    const prev = liveStroke.pts[liveStroke.pts.length - 1];
+    // Skip duplicate sub-pixel points
+    if (prev && Math.hypot((pt.nx - prev.nx) * drawW, (pt.ny - prev.ny) * drawH) < 0.35) return;
+
+    liveStroke.pts.push({ nx: pt.nx, ny: pt.ny });
+    if (liveStroke.alpha < 0.99 && liveStroke.tool !== "eraser") {
+      // Redraw whole live stroke once over committed cache so translucent highlighter has uniform opacity
+      syncDrawFromCommitted();
+      renderSingleStroke(drawCtx, liveStroke);
+    } else {
+      drawIncrementalSegment(lastPt, pt, liveStroke);
+    }
+    lastPt = pt;
+  }
+
+  function onDrawDown(e) {
+    if (!drawModeOn || e.pointerType !== "pen") return;
+    if (isPenUiTarget(e.target)) {
+      penStartedOnUi = true;
+      return;
+    }
+    penStartedOnUi = false;
+
+    // Safeguard: close any orphaned stroke before starting a new one
+    if (isPointerDown) finalizeStroke();
+
+    activePenId = e.pointerId;
+    isPointerDown = true;
+    lastPenDownTarget = e.target;
+
+    // Capture only this S Pen pointerId on documentElement so finger touches keep working on buttons/sliders
+    try { document.documentElement.setPointerCapture(e.pointerId); } catch (_) {}
+
+    const pt = getPt(e);
+    lastPt = pt;
+
+    if (curTool !== "laser") {
+      liveStroke = {
+        tool: curTool,
+        color: curColor,
+        size: curSize,
+        alpha: curTool === "eraser" ? 1.0 : curAlpha,
+        pts: [{ nx: pt.nx, ny: pt.ny }]
+      };
+      renderSingleStroke(drawCtx, liveStroke);
+    } else {
+      liveStroke = null;
+      laserTrails.push({
+        nx1: pt.nx, ny1: pt.ny,
+        nx2: pt.nx, ny2: pt.ny,
+        color: curColor, size: curSize, t: performance.now()
+      });
+    }
+
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  function onDrawMove(e) {
+    if (!drawModeOn || e.pointerType !== "pen") return;
+    if (!isPointerDown || e.pointerId !== activePenId) return;
+    if (penStartedOnUi) return;
+
+    const events = (typeof e.getCoalescedEvents === "function") ? e.getCoalescedEvents() : null;
+    if (events && events.length > 0) {
+      for (let i = 0; i < events.length; i++) {
+        appendMovePoint(events[i]);
+      }
+    } else {
+      appendMovePoint(e);
+    }
+
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  function onDrawUp(e) {
+    if (e.pointerType !== "pen" && e.pointerId !== activePenId) return;
+    if (penStartedOnUi) {
+      if (e.pointerType === "pen") penStartedOnUi = false;
+      return;
+    }
+    if (!isPointerDown || e.pointerId !== activePenId) return;
+
+    finalizeStroke();
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  // Listen in capture phase so S Pen draws smoothly everywhere while finger touch passes directly to UI
+  window.addEventListener("pointerdown", onDrawDown, { capture: true, passive: false });
+  window.addEventListener("pointermove", onDrawMove, { capture: true, passive: false });
+  window.addEventListener("pointerup", onDrawUp, { capture: true, passive: false });
+  window.addEventListener("pointercancel", onDrawUp, { capture: true, passive: false });
+  document.documentElement.addEventListener("lostpointercapture", e => {
+    if (isPointerDown && e.pointerId === activePenId) {
+      finalizeStroke();
+    }
+  });
+
+  // Prevent accidental click, context menu (S Pen side button), drag, or text selection during S Pen drawing
+  window.addEventListener("click", e => {
+    if (drawModeOn && !isPenUiTarget(e.target) && (performance.now() - lastPenDrawEnd < 400)) {
+      if (e.pointerType === "pen" || (!e.pointerType && e.target === lastPenDownTarget)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }
+  }, true);
+  window.addEventListener("contextmenu", e => {
+    if (drawModeOn && (isPointerDown || e.pointerType === "pen")) {
+      e.preventDefault();
+    }
+  }, true);
+  window.addEventListener("dragstart", e => {
+    if (drawModeOn && isPointerDown) {
+      e.preventDefault();
+    }
+  }, true);
+  window.addEventListener("selectstart", e => {
+    if (drawModeOn && isPointerDown) {
+      e.preventDefault();
+    }
+  }, true);
+
+  function renderLaser() {
+    const now = performance.now();
+    laserCtx.clearRect(0, 0, drawW, drawH);
+    const keep = [];
+    for (let i = 0; i < laserTrails.length; i++) {
+      const seg = laserTrails[i];
+      const age = (now - seg.t) / 1000;
+      if (age < 2.0) {
+        const a = Math.max(0, 1 - age / 2.0);
+        laserCtx.save();
+        laserCtx.lineCap = "round";
+        laserCtx.globalAlpha = a * 0.9;
+        laserCtx.strokeStyle = seg.color;
+        laserCtx.lineWidth = seg.size * (0.6 + 0.4 * a);
+        laserCtx.shadowColor = seg.color;
+        laserCtx.shadowBlur = 10;
+        laserCtx.beginPath();
+        laserCtx.moveTo(seg.nx1 * drawW, seg.ny1 * drawH);
+        laserCtx.lineTo(seg.nx2 * drawW, seg.ny2 * drawH);
+        laserCtx.stroke();
+        laserCtx.restore();
+        keep.push(seg);
+      }
+    }
+    laserTrails = keep;
+    requestAnimationFrame(renderLaser);
+  }
+  requestAnimationFrame(renderLaser);
+
+  // ===== Ending Animation: 3 Separate V-t Graphs (Same Scale) -> Y-Scale -> X-Scale (3 Identical Graphs) -> Merge into 1 =====
+  const endingOverlay = document.getElementById("endingOverlay");
+  const endingCanvas = document.getElementById("endingCanvas");
+  const endCtx = endingCanvas.getContext("2d");
+  const endPlayBtn = document.getElementById("endPlayBtn");
+  const endResetBtn = document.getElementById("endResetBtn");
+  const endProgressSlider = document.getElementById("endProgressSlider");
+  const endStageTitle = document.getElementById("endStageTitle");
+  const endStageSub = document.getElementById("endStageSub");
+  const endFormulaPill = document.getElementById("endFormulaPill");
+
+  const endCaps = [
+    { name: "電容 A", short: "A", Vs: 5,  tau: 1.0, color: "#dc2626", bg: "#fef2f2", border: "#fecaca" },
+    { name: "電容 B", short: "B", Vs: 10, tau: 2.5, color: "#0f766e", bg: "#f0fdfa", border: "#99f6e4" },
+    { name: "電容 C", short: "C", Vs: 15, tau: 5.0, color: "#2563eb", bg: "#eff6ff", border: "#bfdbfe" }
+  ];
+
+  let endOpen = false;
+  let endPlaying = false;
+  let endProg = 0; // 0..1
+
+  function resizeEndingCanvas() {
+    const r = endingCanvas.parentElement.getBoundingClientRect();
+    if (r.width < 10 || r.height < 10) return;
+    const dpr = window.devicePixelRatio || 1;
+    endingCanvas.width = Math.round(r.width * dpr);
+    endingCanvas.height = Math.round(r.height * dpr);
+    endCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawEndingFrame();
+  }
+
+  function easeInOut(x) {
+    const c = Math.max(0, Math.min(1, x));
+    return c < 0.5 ? 2 * c * c : 1 - Math.pow(-2 * c + 2, 2) / 2;
+  }
+
+  function drawRoundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function drawEndingFrame() {
+    if (!endOpen) return;
+    const r = endingCanvas.parentElement.getBoundingClientRect();
+    const W = r.width, H = r.height;
+    if (W < 10 || H < 10) return;
+    if (endingCanvas.width === 0) resizeEndingCanvas();
+
+    // Timeline:
+    // 0.00 - 0.12 : 3 separate V-t graphs, identical scale (0-15s, 0-15V)
+    // 0.12 - 0.38 : Y-axis stretch/compress on each graph (still 3 graphs)
+    // 0.38 - 0.64 : X-axis stretch/compress on each graph (still 3 graphs -> now identical shapes!)
+    // 0.64 - 0.74 : Hold 3 identical graphs so audience sees they look the same
+    // 0.74 - 0.96 : Merge all 3 graphs smoothly into 1 centered graph
+    // 0.96 - 1.00 : Final unified state
+    const yMorph = easeInOut((endProg - 0.12) / 0.26);
+    const xMorph = easeInOut((endProg - 0.38) / 0.26);
+    const mergeMorph = easeInOut((endProg - 0.74) / 0.22);
+
+    // Stage banner text
+    if (endProg < 0.12) {
+      endStageTitle.textContent = "步驟 1：三張各自獨立的 V-t 圖（座標軸比例完全相同）";
+      endStageSub.textContent = "三張圖都是 0～15 秒、0～15 伏特；因為規格不同，三條曲線看起來高低、快慢完全不一樣。";
+      endFormulaPill.textContent = "原始比例：V(t) = Vs(1 − e^(-t/τ))";
+    } else if (endProg < 0.38) {
+      endStageTitle.textContent = "步驟 2：各自對 Y 軸拉伸／壓縮（對齊電壓比例）";
+      endStageSub.textContent = "三張圖依然分開，但各自把 Y 軸換成充電百分比 V / Vs，三條曲線的高度都拉齊到 100%。";
+      endFormulaPill.textContent = "Y 軸變形：V / Vs (0% ~ 100%)";
+    } else if (endProg < 0.74) {
+      endStageTitle.textContent = "步驟 3：各自對 X 軸拉伸／壓縮（三張圖形狀變得一模一樣！）";
+      endStageSub.textContent = "各自把 X 軸換成時間常數倍數 t / τ，現在雖然還是三張獨立的圖，但裡面的曲線已經完全相同！";
+      endFormulaPill.textContent = "X 軸變形：t / τ (0τ ~ 5τ)";
+    } else if (endProg < 0.96) {
+      endStageTitle.textContent = "步驟 4：將三張 V-t 圖合成為同一張圖…";
+      endStageSub.textContent = "把經過比例縮放後的三張 V-t 圖往中央疊合，驗證它們是否嚴絲合縫地重合。";
+      endFormulaPill.textContent = "三圖合成 → 疊合驗證";
+    } else {
+      endStageTitle.textContent = "結尾結論：三張圖完全合成為同一條曲線！";
+      endStageSub.textContent = "原來所有電容的 V-t 圖形狀都長一樣，改變電容、電阻或電壓，只是改變 X 軸與 Y 軸的比例而已。";
+      endFormulaPill.textContent = "萬用曲線：V/Vs = 1 − e^(-t/τ)";
+    }
+
+    endCtx.clearRect(0, 0, W, H);
+
+    const outerX = 12, outerY = 10, gap = 10;
+    const subW = (W - outerX * 2 - gap * 2) / 3;
+    const subH = H - outerY * 2;
+    const bigW = Math.min(W - outerX * 2, Math.max(subW * 1.9, W * 0.78));
+    const bigH = H - outerY * 2;
+    const bigX = (W - bigW) / 2;
+    const bigY = outerY;
+
+    // Compute current box rect for each of the 3 panels
+    const boxes = endCaps.map((cap, i) => {
+      const sx = outerX + i * (subW + gap);
+      const sy = outerY;
+      return {
+        x: sx * (1 - mergeMorph) + bigX * mergeMorph,
+        y: sy * (1 - mergeMorph) + bigY * mergeMorph,
+        w: subW * (1 - mergeMorph) + bigW * mergeMorph,
+        h: subH * (1 - mergeMorph) + bigH * mergeMorph
+      };
+    });
+
+    const rawMaxT = 15.0;
+    const rawMaxV = 15.0;
+    const normMaxU = 5.0;
+    const steps = 140;
+
+    // Pass 1: Card backgrounds & borders
+    boxes.forEach((b, i) => {
+      const cap = endCaps[i];
+      const isCenter = (i === 1);
+      const cardAlpha = isCenter ? 1.0 : Math.max(0, 1 - mergeMorph * 1.15);
+      if (cardAlpha <= 0.01) return;
+      endCtx.save();
+      endCtx.globalAlpha = cardAlpha;
+      drawRoundRect(endCtx, b.x, b.y, b.w, b.h, 10);
+      endCtx.fillStyle = isCenter && mergeMorph > 0.5 ? "#ffffff" : "#ffffff";
+      endCtx.fill();
+      endCtx.strokeStyle = isCenter && mergeMorph > 0.7 ? "#0f766e" : cap.border;
+      endCtx.lineWidth = isCenter && mergeMorph > 0.7 ? 2.2 : 1.5;
+      endCtx.stroke();
+
+      // Panel header pill (only when not yet merged, or unified title when merged)
+      if (!isCenter || mergeMorph < 0.7) {
+        const hdrAlpha = Math.max(0, 1 - mergeMorph * 1.6);
+        if (hdrAlpha > 0.02) {
+          endCtx.globalAlpha = cardAlpha * hdrAlpha;
+          endCtx.fillStyle = cap.bg;
+          drawRoundRect(endCtx, b.x + 8, b.y + 6, b.w - 16, 22, 6);
+          endCtx.fill();
+          endCtx.fillStyle = cap.color;
+          endCtx.font = "bold 11px sans-serif";
+          endCtx.textAlign = "center";
+          endCtx.fillText(`${cap.name}（Vs=${cap.Vs}V, τ=${cap.tau}s）`, b.x + b.w / 2, b.y + 21);
+        }
+      }
+      if (isCenter && mergeMorph > 0.65) {
+        const uniAlpha = Math.min(1, (mergeMorph - 0.65) / 0.35);
+        endCtx.globalAlpha = uniAlpha;
+        endCtx.fillStyle = "#f0fdfa";
+        drawRoundRect(endCtx, b.x + 12, b.y + 6, b.w - 24, 24, 7);
+        endCtx.fill();
+        endCtx.fillStyle = "#0f766e";
+        endCtx.font = "bold 13px sans-serif";
+        endCtx.textAlign = "center";
+        endCtx.fillText("✨ 電容 A + B + C 三圖合成（完全重合為同一條 V-t 曲線）", b.x + b.w / 2, b.y + 22);
+      }
+      endCtx.restore();
+    });
+
+    // Helper to get inner plot area of a box
+    function getPlot(b) {
+      const padL = 38, padR = 14, padT = 38, padB = 30;
+      return {
+        x: b.x + padL,
+        y: b.y + padT,
+        w: Math.max(20, b.w - padL - padR),
+        h: Math.max(20, b.h - padT - padB)
+      };
+    }
+
+    // Pass 2: Grid & Axes for each panel (side panels fade out smoothly during merge)
+    boxes.forEach((b, i) => {
+      const isCenter = (i === 1);
+      const axisAlpha = isCenter ? 1.0 : Math.max(0, 1 - mergeMorph * 1.4);
+      if (axisAlpha <= 0.01) return;
+
+      const p = getPlot(b);
+      endCtx.save();
+      endCtx.globalAlpha = axisAlpha;
+
+      // Grid lines
+      endCtx.strokeStyle = "#e2e8f0";
+      endCtx.lineWidth = 1;
+      for (let k = 0; k <= 5; k++) {
+        const frac = k / 5;
+        const gy = p.y + p.h - frac * p.h;
+        endCtx.beginPath(); endCtx.moveTo(p.x, gy); endCtx.lineTo(p.x + p.w, gy); endCtx.stroke();
+
+        // Y labels
+        endCtx.fillStyle = "#64748b";
+        endCtx.font = "bold 10px sans-serif";
+        endCtx.textAlign = "right";
+        if (yMorph < 0.5) {
+          endCtx.fillText((frac * 15).toFixed(0) + "V", p.x - 5, gy + 3);
+        } else {
+          endCtx.fillText((frac * 100).toFixed(0) + "%", p.x - 5, gy + 3);
+        }
+      }
+
+      for (let k = 0; k <= 5; k++) {
+        const frac = k / 5;
+        const gx = p.x + frac * p.w;
+        endCtx.beginPath(); endCtx.moveTo(gx, p.y); endCtx.lineTo(gx, p.y + p.h); endCtx.stroke();
+
+        // X labels
+        endCtx.fillStyle = "#64748b";
+        endCtx.font = "bold 10px sans-serif";
+        endCtx.textAlign = "center";
+        if (xMorph < 0.5) {
+          endCtx.fillText((frac * 15).toFixed(0) + "s", gx, p.y + p.h + 13);
+        } else {
+          endCtx.fillText(k + "τ", gx, p.y + p.h + 13);
+        }
+      }
+
+      // Main Axes
+      endCtx.strokeStyle = "#334155";
+      endCtx.lineWidth = 1.8;
+      endCtx.beginPath();
+      endCtx.moveTo(p.x, p.y);
+      endCtx.lineTo(p.x, p.y + p.h);
+      endCtx.lineTo(p.x + p.w, p.y + p.h);
+      endCtx.stroke();
+
+      // Axis captions
+      endCtx.fillStyle = "#334155";
+      endCtx.font = "bold 10px sans-serif";
+      endCtx.textAlign = "right";
+      endCtx.fillText(xMorph < 0.5 ? "時間 t (s)" : "時間 t / τ", p.x + p.w, p.y + p.h + 25);
+
+      // Show 1τ -> 63.2% marker once X-axis is aligned
+      if (xMorph > 0.85) {
+        const mA = Math.min(1, (xMorph - 0.85) / 0.15) * axisAlpha;
+        endCtx.globalAlpha = mA;
+        const x1 = p.x + (1 / normMaxU) * p.w;
+        const y1 = p.y + p.h - 0.6321 * p.h;
+        endCtx.strokeStyle = "#f59e0b";
+        endCtx.lineWidth = 1.4;
+        endCtx.setLineDash([3, 3]);
+        endCtx.beginPath();
+        endCtx.moveTo(x1, p.y + p.h); endCtx.lineTo(x1, y1); endCtx.lineTo(p.x, y1);
+        endCtx.stroke();
+        endCtx.setLineDash([]);
+        endCtx.fillStyle = "#f59e0b";
+        endCtx.beginPath(); endCtx.arc(x1, y1, 4, 0, Math.PI * 2); endCtx.fill();
+        if (isCenter && mergeMorph > 0.7) {
+          endCtx.fillStyle = "#b45309";
+          endCtx.font = "bold 12px sans-serif";
+          endCtx.textAlign = "left";
+          endCtx.fillText("1τ 必到 63.2%（三顆都一樣）", x1 + 8, y1 + 4);
+        }
+      }
+
+      endCtx.restore();
+    });
+
+    // Pass 3: Draw all 3 curves on top so their merge into 1 line is crystal clear!
+    // Draw order: C (thickest when merged), B (medium), A (core) so all 3 colors remain visible as a fused line
+    const drawOrder = [2, 1, 0];
+    drawOrder.forEach(i => {
+      const cap = endCaps[i];
+      const b = boxes[i];
+      const p = getPlot(b);
+
+      endCtx.save();
+      endCtx.strokeStyle = cap.color;
+      if (mergeMorph > 0.6) {
+        const tM = (mergeMorph - 0.6) / 0.4;
+        if (i === 2) { endCtx.lineWidth = 3.0 + 4.5 * tM; endCtx.globalAlpha = 1 - 0.45 * tM; }
+        else if (i === 1) { endCtx.lineWidth = 3.0 + 1.8 * tM; endCtx.globalAlpha = 0.92; }
+        else { endCtx.lineWidth = 3.0 - 0.6 * tM; endCtx.globalAlpha = 1.0; }
+      } else {
+        endCtx.lineWidth = 3.0;
+        endCtx.globalAlpha = 0.96;
+      }
+      endCtx.lineCap = "round";
+      endCtx.lineJoin = "round";
+
+      // Dashed Vs target line inside each panel before merge
+      if (mergeMorph < 0.7) {
+        const vLineYFrac = (cap.Vs / rawMaxV) * (1 - yMorph) + 1.0 * yMorph;
+        const vy = p.y + p.h - vLineYFrac * p.h;
+        endCtx.save();
+        endCtx.globalAlpha = (1 - mergeMorph / 0.7) * 0.45;
+        endCtx.strokeStyle = cap.color;
+        endCtx.lineWidth = 1.2;
+        endCtx.setLineDash([4, 4]);
+        endCtx.beginPath(); endCtx.moveTo(p.x, vy); endCtx.lineTo(p.x + p.w, vy); endCtx.stroke();
+        endCtx.restore();
+      }
+
+      // Curve path
+      endCtx.beginPath();
+      let started = false;
+      for (let s = 0; s <= steps; s++) {
+        const u = (s / steps) * normMaxU; // 0 .. 5 tau
+        const tRaw = u * cap.tau;
+        const vNorm = 1 - Math.exp(-u);
+        const vRaw = cap.Vs * vNorm;
+
+        const xRawFrac = tRaw / rawMaxT;
+        const xNormFrac = u / normMaxU;
+        const xFrac = xRawFrac * (1 - xMorph) + xNormFrac * xMorph;
+
+        const yRawFrac = vRaw / rawMaxV;
+        const yNormFrac = vNorm;
+        const yFrac = yRawFrac * (1 - yMorph) + yNormFrac * yMorph;
+
+        if (xFrac > 1.005) continue;
+        const px = p.x + Math.min(1, xFrac) * p.w;
+        const py = p.y + p.h - yFrac * p.h;
+        if (!started) { endCtx.moveTo(px, py); started = true; } else endCtx.lineTo(px, py);
+      }
+      endCtx.stroke();
+      endCtx.restore();
+    });
+  }
+
+  document.getElementById("openEndingBtn").addEventListener("click", () => {
+    endOpen = true;
+    endingOverlay.classList.add("open");
+    setTimeout(() => { resizeEndingCanvas(); }, 60);
+  });
+  document.getElementById("closeEndingBtn").addEventListener("click", () => {
+    endOpen = false; endPlaying = false;
+    endPlayBtn.textContent = "▶ 播放變形";
+    endingOverlay.classList.remove("open");
+  });
+  endingOverlay.addEventListener("click", e => {
+    if (e.target === endingOverlay) {
+      endOpen = false; endPlaying = false;
+      endPlayBtn.textContent = "▶ 播放變形";
+      endingOverlay.classList.remove("open");
+    }
+  });
+  endPlayBtn.addEventListener("click", () => {
+    if (endProg >= 0.99) endProg = 0;
+    endPlaying = !endPlaying;
+    endPlayBtn.textContent = endPlaying ? "⏸ 暫停" : "▶ 播放變形";
+  });
+  endResetBtn.addEventListener("click", () => {
+    endPlaying = false; endProg = 0;
+    endProgressSlider.value = 0;
+    endPlayBtn.textContent = "▶ 播放變形";
+    drawEndingFrame();
+  });
+  endProgressSlider.addEventListener("input", e => {
+    endPlaying = false;
+    endPlayBtn.textContent = "▶ 播放變形";
+    endProg = parseFloat(e.target.value) / 100;
+    drawEndingFrame();
+  });
+  window.addEventListener("resize", () => { if (endOpen) resizeEndingCanvas(); });
+
+  let lastEndTs = performance.now();
+  function endingLoop(ts) {
+    const dt = Math.min(0.05, (ts - lastEndTs) / 1000);
+    lastEndTs = ts;
+    if (endOpen && endPlaying) {
+      endProg += dt / 8.5; // ~8.5 seconds for clear 4-step choreography
+      if (endProg >= 1) {
+        endProg = 1; endPlaying = false;
+        endPlayBtn.textContent = "↻ 再播一次";
+      }
+      endProgressSlider.value = (endProg * 100).toFixed(1);
+      drawEndingFrame();
+    }
+    requestAnimationFrame(endingLoop);
+  }
+  requestAnimationFrame(endingLoop);
+})();
+</script>
+</body>
+</html>
